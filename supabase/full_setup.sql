@@ -314,19 +314,12 @@ INSERT INTO public.product_variants (
     ('11111111-1111-4111-8111-111111111111', 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'S', 'SC-EMB-S', 1199, true),
     ('22222222-2222-4222-8222-222222222222', 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'M', 'SC-EMB-M', 1199, true),
     ('33333333-3333-4333-8333-333333333333', 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', 'L', 'SC-EMB-L', 1199, true)
-ON CONFLICT (sku) DO NOTHING;
+ON CONFLICT DO NOTHING; -- sizes from an earlier setup keep their own SKU
 
 -- 5.3 Seed Inventory Units (S: 25, M: 40, L: 20)
-INSERT INTO public.inventory (
-    variant_id,
-    available_stock,
-    reserved_stock,
-    sold_stock,
-    low_stock_threshold
-) VALUES
-    ('11111111-1111-4111-8111-111111111111', 25, 0, 0, 5),
-    ('22222222-2222-4222-8222-222222222222', 40, 0, 0, 5),
-    ('33333333-3333-4333-8333-333333333333', 20, 0, 0, 5)
+INSERT INTO public.inventory (variant_id, available_stock)
+SELECT id, CASE size WHEN 'S' THEN 25 WHEN 'M' THEN 40 ELSE 20 END
+FROM public.product_variants
 ON CONFLICT (variant_id) DO NOTHING; -- re-running must never reset real stock
 
 -- 5.5 Seed Store Settings
@@ -334,19 +327,17 @@ INSERT INTO public.store_settings (key, value, description) VALUES
     ('hero_content', '{"headline": "STONCROPS", "subheadline": "Full-sleeve oversized T-shirt in off-white Loopnet with bespoke burgundy floral sleeve embroidery.", "ctaText": "SHOP NOW"}'::jsonb, 'Hero section headline and copy'),
     ('announcement_bar', '{"enabled": true, "text": "FREE SHIPPING ON ALL ORDERS ACROSS INDIA — EMBROIDERED EDITION"}'::jsonb, 'Announcement bar at the top of the storefront'),
     ('contact_info', '{"email": "contact@stoncrops.com", "instagram": "@stonecrops.in", "supportHours": "Mon - Sat: 10:00 AM - 7:00 PM IST"}'::jsonb, 'Store customer service and social links')
-ON CONFLICT (key) DO UPDATE SET
-    value = EXCLUDED.value;
+ON CONFLICT (key) DO NOTHING; -- keep the text you edited in the admin
 
--- 5.6 Seed Admin Roles & Demo User
+-- 5.6 Seed Admin Roles
 INSERT INTO public.admin_roles (id, name, description, permissions) VALUES
     ('aaaaaaaa-1111-4aaa-aaaa-111111111111', 'super_admin', 'Full platform administrative access', ARRAY['*']),
     ('bbbbbbbb-2222-4bbb-bbbb-222222222222', 'manager', 'Order and inventory management access', ARRAY['orders:read', 'orders:write', 'inventory:read', 'inventory:write', 'products:read', 'products:write']),
     ('cccccccc-3333-4ccc-cccc-333333333333', 'support', 'Customer support and order inquiry read-only access', ARRAY['orders:read', 'customers:read', 'reviews:read'])
-ON CONFLICT (name) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
-INSERT INTO public.admin_users (email, full_name, role_id, is_active) VALUES
-    ('founder@stoncrops.com', 'STONCROPS Founder', 'aaaaaaaa-1111-4aaa-aaaa-111111111111', true)
-ON CONFLICT (email) DO NOTHING;
+-- No admin user is created here: the admin login comes from the server settings
+-- (OWNER_EMAIL and ADMIN_PASSWORD), not from this table.
 
 -- ##############################################################################
 -- The rest of this file is migrations/20261225000001_security_and_checkout.sql
