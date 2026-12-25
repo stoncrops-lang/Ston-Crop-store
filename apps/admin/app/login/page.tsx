@@ -24,7 +24,7 @@ export default function AdminLoginPage() {
     setLoading(false);
 
     if (!res.success) {
-      if (res.requireMfa) {
+      if (res.requireMfa && !requireMfa) {
         setRequireMfa(true);
       } else {
         setErrorMessage(res.error || 'Invalid administrator email or password');
@@ -78,7 +78,7 @@ export default function AdminLoginPage() {
                       autoComplete="username"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@stoncrops.com"
+                      placeholder="you@example.com"
                       className="w-full bg-[#0A0A0C] border border-zinc-800 rounded-lg pl-10 pr-3 py-3 text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-burgundy-600 focus:ring-1 focus:ring-burgundy-600 text-xs transition-colors"
                     />
                   </div>
@@ -119,6 +119,9 @@ export default function AdminLoginPage() {
                   <KeyRound className="w-4 h-4 text-zinc-500 absolute left-3 top-3.5" />
                   <input
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    autoFocus
                     required
                     maxLength={6}
                     value={mfaCode}
@@ -151,7 +154,7 @@ export default function AdminLoginPage() {
 
           <div className="text-center pt-2">
             <p className="text-[10px] text-zinc-600">
-              STONCROPS Security Architecture • All sessions are monitored and logged.
+              Sign-ins and changes are recorded in the audit log.
             </p>
           </div>
         </div>

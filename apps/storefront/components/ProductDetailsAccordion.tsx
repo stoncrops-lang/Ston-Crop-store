@@ -22,6 +22,8 @@ function AccordionItem({ title, icon, children, isOpen, onToggle }: AccordionIte
   return (
     <div className="border-b border-cream-200">
       <button
+        type="button"
+        aria-expanded={isOpen}
         onClick={onToggle}
         className="w-full py-4 flex items-center justify-between text-left text-obsidian-950 hover:text-burgundy-700 transition-colors focus:outline-none group"
       >
@@ -36,11 +38,9 @@ function AccordionItem({ title, icon, children, isOpen, onToggle }: AccordionIte
         />
       </button>
 
-      {isOpen && (
-        <div className="pb-5 pt-1 text-xs text-obsidian-700 leading-relaxed space-y-3 animate-fade-in">
-          {children}
-        </div>
-      )}
+      <div hidden={!isOpen} className="pb-5 pt-1 text-sm text-obsidian-700 leading-relaxed space-y-3">
+        {children}
+      </div>
     </div>
   );
 }
@@ -58,9 +58,9 @@ export function ProductDetailsAccordion() {
         <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-burgundy-700 block mb-1">
           TECHNICAL SPECIFICATIONS
         </span>
-        <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-obsidian-950">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-obsidian-950">
           Garment Construction & Care
-        </h3>
+        </h2>
       </div>
 
       <div className="divide-y divide-cream-200">
@@ -149,7 +149,7 @@ export function ProductDetailsAccordion() {
             <li>Rest of India: 3-6 business days.</li>
           </ul>
           <p className="text-obsidian-500">
-            Real-time tracking notifications are sent via WhatsApp and email once dispatched.
+            We share tracking details by WhatsApp or email once your order is dispatched.
           </p>
         </AccordionItem>
 

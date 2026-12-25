@@ -6,8 +6,8 @@ STONCROPS is engineered as a high-performance, single-product e-commerce platfor
 
 ```
                            +------------------------+
-                           |    Cloudflare DNS &    |
-                           |     WAF / Bot Guard    |
+                           |     Spaceship DNS      |
+                           |     Vercel hosting     |
                            +-----------+------------+
                                        |
                    +-------------------+-------------------+
@@ -19,7 +19,7 @@ STONCROPS is engineered as a high-performance, single-product e-commerce platfor
         |  Next.js App Router  |                |  Next.js App Router  |
         +----------+-----------+                +----------+-----------+
                    |                                       |
-                   |  (Public APIs / RLS)                  |  (Auth + MFA + RLS)
+                   |  (server only)                       |  (login + server)  
                    +-------------------+-------------------+
                                        |
                                        v
@@ -28,7 +28,7 @@ STONCROPS is engineered as a high-performance, single-product e-commerce platfor
                         |  - PostgreSQL with RLS       |
                         |  - Atomic Stock Functions    |
                         |  - Supabase Storage (Images) |
-                        |  - Supabase Auth (Admin)     |
+                        |  - No public access          |
                         +--------------+---------------+
                                        |
                    +-------------------+-------------------+
@@ -54,10 +54,9 @@ STONCROPS is engineered as a high-performance, single-product e-commerce platfor
 
 ```
 1. Customer Selects Size (S, M, or L)
-2. Atomic Stock Pre-check / Session Hold (reserve_stock RPC)
-3. POST /api/checkout/create-razorpay-order
-   --> Creates Razorpay Order on server
-   --> Records pending order in database
+2. POST /api/checkout/create-razorpay-order
+   --> create_pending_order RPC saves the order and holds the stock in one step
+3. Creates the matching Razorpay order (cancelled again if Razorpay fails)
 4. Customer Completes UPI Payment in Razorpay Modal
 5. POST /api/checkout/verify-payment
    --> Timing-safe HMAC-SHA256 signature verification

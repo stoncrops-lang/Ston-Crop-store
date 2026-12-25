@@ -1,100 +1,54 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseServiceClient, reviewSubmissionSchema } from '@stoncrops/shared';
+import { reviewSubmissionSchema } from '@stoncrops/shared';
+import { getClientIp, getSupabaseServiceClient, isSameOrigin, rateLimit } from '@stoncrops/shared/server';
 
-export async function GET() {
-  try {
-    const supabase = getSupabaseServiceClient();
-    const { data: reviews, error } = await supabase
-      .from('reviews')
-      .select('id, customer_name, rating, title, comment, is_verified_purchase, created_at')
-      .eq('status', 'approved')
-      .order('created_at', { ascending: false });
+const PRODUCT_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+const RECEIVED = { success: true, message: 'Review received. It will be published after moderation.' };
 
-    if (error) {
-      console.warn('[Reviews Query Error]', error);
-      return NextResponse.json({ reviews: [] });
-    }
-
-    const formatted = (reviews || []).map((r) => ({
-      id: r.id,
-      customerName: r.customer_name,
-      rating: r.rating,
-      title: r.title,
-      comment: r.comment,
-      isVerifiedPurchase: r.is_verified_purchase,
-      createdAt: r.created_at,
-    }));
-
-    return NextResponse.json({ reviews: formatted });
-  } catch {
-    return NextResponse.json({ reviews: [] });
-  }
-}
+const fail = (error: string, status: number) =>
+  NextResponse.json({ success: false, error }, { status });
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const parse = reviewSubmissionSchema.safeParse(body);
+    if (!isSameOrigin(req.headers)) return fail('Invalid request', 403);
 
-    if (!parse.success) {
-      return NextResponse.json(
-        { success: false, error: parse.error.errors[0]?.message || 'Invalid review data' },
-        { status: 400 }
-      );
-    }
+    const parsed = reviewSubmissionSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message || 'Invalid review', 400);
+    const { customerName, rating, title, comment, orderNumber, website_url } = parsed.data;
 
-    const { customerName, rating, title, comment, orderNumber, website_url } = parse.data;
+    if (website_url) return NextResponse.json(RECEIVED); // honeypot: tell bots nothing
 
-    // Honeypot check
-    if (website_url) {
-      return NextResponse.json({ success: true }); // Silently drop spam bot submissions
+    if (!(await rateLimit('review', getClientIp(req.headers), 3, 3600))) {
+      return fail('You have sent several reviews already. Please try again later.', 429);
     }
 
     const supabase = getSupabaseServiceClient();
-
-    // Verify if orderNumber is valid for verified purchaser badge
-    let isVerified = false;
-    let verifiedOrderId: string | null = null;
-
+    let orderId: string | null = null;
     if (orderNumber) {
-      const { data: matchedOrder } = await supabase
+      const { data } = await supabase
         .from('orders')
         .select('id')
-        .eq('order_number', orderNumber.toUpperCase().trim())
-        .eq('status', 'paid')
-        .single();
-
-      if (matchedOrder) {
-        isVerified = true;
-        verifiedOrderId = matchedOrder.id;
-      }
+        .eq('order_number', orderNumber.toUpperCase())
+        .eq('payment_status', 'captured')
+        .maybeSingle();
+      orderId = data?.id ?? null;
     }
 
-    // Default product ID for Embroidered Edition
-    const productId = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
-
-    const { error: insertErr } = await supabase.from('reviews').insert({
-      product_id: productId,
+    const { error } = await supabase.from('reviews').insert({
+      product_id: PRODUCT_ID,
       customer_name: customerName,
       rating,
       title: title || null,
       comment,
-      order_id: verifiedOrderId,
-      is_verified_purchase: isVerified,
-      status: 'pending', // Requires admin moderation
+      order_id: orderId,
+      is_verified_purchase: Boolean(orderId),
+      status: 'pending',
     });
+    if (error) throw new Error(error.message);
 
-    if (insertErr) {
-      console.error('[Review Insert Failed]', insertErr);
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: 'Review received. It will be published after verification.',
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('[Review Submit Error]', message);
-    return NextResponse.json({ success: false, error: 'Failed to submit review' }, { status: 500 });
+    return NextResponse.json(RECEIVED);
+  } catch (err) {
+    console.error('[Review Submit Error]', String(err));
+    return fail('Could not save your review. Please try again later.', 500);
   }
 }

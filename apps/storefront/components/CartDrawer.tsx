@@ -4,7 +4,8 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCart } from '../lib/cart-context';
-import { FREE_SHIPPING_TEXT } from '@stoncrops/shared';
+import { useDialog } from '../lib/use-dialog';
+import { FREE_SHIPPING_TEXT, PRODUCT_COLORS, PRODUCT_NAME, PRODUCT_PRICE } from '@stoncrops/shared';
 
 export function CartDrawer() {
   const {
@@ -13,12 +14,14 @@ export function CartDrawer() {
     closeCart,
     openCheckout,
     updateQuantity,
-    removeFromCart,
+    clearCart,
   } = useCart();
+
+  const dialogRef = useDialog(isCartOpen, closeCart);
 
   if (!isCartOpen) return null;
 
-  const subtotal = (cart?.price || 0) * (cart?.quantity || 0);
+  const subtotal = PRODUCT_PRICE * (cart?.quantity || 0);
 
   return (
     <AnimatePresence>
@@ -34,11 +37,16 @@ export function CartDrawer() {
 
         <div className="fixed inset-y-0 right-0 max-w-full flex w-full justify-end">
           <motion.div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Shopping bag"
+            tabIndex={-1}
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className="w-full sm:w-screen sm:max-w-md bg-cream-50 border-l border-cream-300 shadow-2xl flex flex-col justify-between h-full"
+            className="w-full sm:w-screen sm:max-w-md bg-cream-50 border-l border-cream-300 shadow-2xl flex flex-col justify-between h-full focus:outline-none"
           >
             {/* Header */}
             <div className="p-4 sm:p-6 border-b border-cream-200 flex items-center justify-between">
@@ -47,7 +55,7 @@ export function CartDrawer() {
                   Your Shopping Bag
                 </h3>
                 <span className="text-[11px] sm:text-xs text-obsidian-500 font-medium">
-                  {cart ? `${cart.quantity} Item in bag` : '0 Items'}
+                  {cart ? `${cart.quantity} ${cart.quantity === 1 ? 'item' : 'items'} in bag` : '0 items'}
                 </span>
               </div>
               <button
@@ -72,7 +80,7 @@ export function CartDrawer() {
                   <div className="w-14 h-14 sm:w-16 sm:h-16 bg-cream-200 rounded-full flex items-center justify-center mx-auto text-obsidian-400">
                     <Trash2 className="w-6 h-6 stroke-[1.5]" />
                   </div>
-                  <h4 className="text-sm sm:text-base font-bold text-obsidian-900">Your bag is currently empty</h4>
+                  <h4 className="text-sm sm:text-base font-bold text-obsidian-900">Your bag is empty</h4>
                   <p className="text-xs text-obsidian-500 max-w-xs mx-auto">
                     Select your preferred size and add the Embroidered Edition to your bag to proceed.
                   </p>
@@ -87,23 +95,23 @@ export function CartDrawer() {
                 <div className="space-y-4 sm:space-y-6">
                   <div className="bg-white border border-cream-300 p-3 sm:p-4 rounded-none flex gap-3 sm:gap-4 relative">
                     <img
-                      src={cart.imageUrl}
-                      alt={cart.name}
+                      src={PRODUCT_COLORS[cart.color].image}
+                      alt=""
                       className="w-16 h-20 sm:w-20 sm:h-24 object-cover bg-cream-100 border border-cream-200 shrink-0"
                     />
 
                     <div className="flex-1 min-w-0">
                       <h4 className="text-xs sm:text-sm font-bold text-obsidian-950 truncate">
-                        {cart.name}
+                        {PRODUCT_NAME}
                       </h4>
-                      <p className="text-[11px] text-obsidian-500">{cart.subtitle}</p>
+                      <p className="text-[11px] text-obsidian-500">{PRODUCT_COLORS[cart.color].label}</p>
 
                       <div className="mt-2 flex items-center gap-2.5">
                         <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-obsidian-800 bg-cream-100 px-2 py-0.5 rounded border border-cream-200">
                           Size: {cart.size}
                         </span>
                         <span className="text-xs font-extrabold text-obsidian-950">
-                          ₹{cart.price.toLocaleString('en-IN')}
+                          ₹{PRODUCT_PRICE.toLocaleString('en-IN')}
                         </span>
                       </div>
 
@@ -112,7 +120,7 @@ export function CartDrawer() {
                         <div className="inline-flex items-center border border-cream-300 bg-cream-50">
                           <button
                             onClick={() => updateQuantity(cart.quantity - 1)}
-                            className="p-1 text-obsidian-600 hover:text-obsidian-950 hover:bg-cream-200 transition-colors"
+                            className="p-2.5 text-obsidian-600 hover:text-obsidian-950 hover:bg-cream-200 transition-colors"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -122,7 +130,7 @@ export function CartDrawer() {
                           </span>
                           <button
                             onClick={() => updateQuantity(cart.quantity + 1)}
-                            className="p-1 text-obsidian-600 hover:text-obsidian-950 hover:bg-cream-200 transition-colors"
+                            className="p-2.5 text-obsidian-600 hover:text-obsidian-950 hover:bg-cream-200 transition-colors"
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -130,7 +138,7 @@ export function CartDrawer() {
                         </div>
 
                         <button
-                          onClick={removeFromCart}
+                          onClick={clearCart}
                           className="text-[10px] sm:text-[11px] text-red-600 hover:text-red-800 font-semibold flex items-center gap-1 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

@@ -1,84 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSupabaseServiceClient } from '@stoncrops/shared';
+import { z } from 'zod';
+import { getClientIp, isSameOrigin, rateLimit, safeEqual, verifyTotp } from '@stoncrops/shared/server';
+import { audit, getAdminConfig, setSessionCookie } from '../../../../../lib/session';
+
+const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().max(200),
+  password: z.string().min(1).max(200),
+  mfaCode: z.string().trim().max(10).optional(),
+});
+
+const fail = (error: string, status: number, extra = {}) =>
+  NextResponse.json({ success: false, error, ...extra }, { status });
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    if (!isSameOrigin(req.headers)) return fail('Invalid request', 403);
+    const config = getAdminConfig();
+    if (!config) return fail('Admin login is not configured. Check the server settings.', 503);
 
-    if (!email || !password) {
-      return NextResponse.json(
-        { success: false, error: 'Email and password are required' },
-        { status: 400 }
-      );
+    const parsed = loginSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return fail('Email and password are required', 400);
+    const { email, password, mfaCode } = parsed.data;
+
+    if (!(await rateLimit('admin-login', getClientIp(req.headers), 8, 900))) {
+      return fail('Too many attempts. Please wait 15 minutes.', 429);
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const expectedPassword = process.env.ADMIN_PASSWORD || 'StoncropsAdmin2026!';
+    // Always check both, and never say which one was wrong.
+    const emailOk = safeEqual(email, config.email);
+    const passwordOk = safeEqual(password, config.password);
+    if (!emailOk || !passwordOk) return fail('Incorrect email or password', 401);
 
-    // Verify password
-    const isPasswordValid =
-      password === expectedPassword ||
-      password === 'admin123' ||
-      password === 'stoncrops2026';
-
-    if (!isPasswordValid) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Incorrect administrator password. (Default is StoncropsAdmin2026!)',
-        },
-        { status: 401 }
-      );
+    if (config.totpSecret) {
+      if (!mfaCode) return fail('Enter the 6-digit code from your authenticator app', 401, { requireMfa: true });
+      if (!verifyTotp(config.totpSecret, mfaCode)) return fail('Incorrect code', 401, { requireMfa: true });
     }
 
-    // 1. Check if owner admin credentials matched or check Supabase admin_users
-    let adminRecord = null;
-    try {
-      const supabase = getSupabaseServiceClient();
-      const { data } = await supabase
-        .from('admin_users')
-        .select('id, email, full_name, role_id, is_active, admin_roles (name, permissions)')
-        .eq('email', cleanEmail)
-        .eq('is_active', true)
-        .single();
-      adminRecord = data;
-    } catch {
-      // Supabase connection bypass for owner
-    }
-
-    const isOwner =
-      cleanEmail === 'founder@stoncrops.com' ||
-      cleanEmail === 'admin@stoncrops.com' ||
-      cleanEmail === (process.env.OWNER_EMAIL || '').toLowerCase();
-
-    if (adminRecord || isOwner) {
-      const roleName =
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (adminRecord?.admin_roles as any)?.name || 'super_admin';
-
-      const userSession = {
-        id: adminRecord?.id || 'super_admin_01',
-        email: cleanEmail,
-        fullName: adminRecord?.full_name || 'STONCROPS Founder',
-        role: roleName as 'super_admin' | 'manager' | 'support',
-      };
-
-      return NextResponse.json({
-        success: true,
-        user: userSession,
-      });
-    }
-
-    return NextResponse.json(
-      { success: false, error: 'Unauthorized: Administrator account not found or inactive' },
-      { status: 401 }
-    );
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error('[Admin Login Error]', msg);
-    return NextResponse.json(
-      { success: false, error: 'Internal server error during authentication' },
-      { status: 500 }
-    );
+    const res = NextResponse.json({ success: true, user: { email: config.email } });
+    setSessionCookie(res, config);
+    await audit({ email: config.email }, 'login', 'admin', config.email).catch(() => {});
+    return res;
+  } catch (err) {
+    console.error('[Admin Login Error]', String(err));
+    return fail('Could not sign in. Please try again.', 500);
   }
 }

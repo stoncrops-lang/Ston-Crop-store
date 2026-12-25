@@ -4,17 +4,14 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 
 export interface AdminUserSession {
-  id: string;
   email: string;
-  fullName: string;
-  role: 'super_admin' | 'manager' | 'support';
 }
 
 interface AuthContextType {
   user: AdminUserSession | null;
   loading: boolean;
   login: (email: string, password: string, mfaCode?: string) => Promise<{ success: boolean; error?: string; requireMfa?: boolean }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -29,16 +26,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkSession();
   }, []);
 
+  // The real session is an httpOnly cookie. The page only asks the server who is
+  // signed in; nothing stored in the browser can grant access.
   const checkSession = async () => {
     try {
-      const saved = localStorage.getItem('sc_admin_session');
-      if (saved) {
-        setUser(JSON.parse(saved));
-      } else if (pathname !== '/login') {
-        router.push('/login');
-      }
+      localStorage.removeItem('sc_admin_session'); // left over from the old login
+    } catch {}
+    try {
+      const res = await fetch('/api/admin/auth/session', { cache: 'no-store' });
+      if (!res.ok) throw new Error('signed out');
+      setUser((await res.json()).user);
+      if (pathname === '/login') router.replace('/');
     } catch {
-      if (pathname !== '/login') router.push('/login');
+      if (pathname !== '/login') router.replace('/login');
     } finally {
       setLoading(false);
     }
@@ -62,7 +62,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setUser(data.user);
-      localStorage.setItem('sc_admin_session', JSON.stringify(data.user));
       router.push('/');
       return { success: true };
     } catch (err: unknown) {
@@ -71,9 +70,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await fetch('/api/admin/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
-    localStorage.removeItem('sc_admin_session');
     router.push('/login');
   };
 

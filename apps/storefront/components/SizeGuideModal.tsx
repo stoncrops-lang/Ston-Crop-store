@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Ruler, Info } from 'lucide-react';
 import { useCart } from '../lib/cart-context';
+import { useDialog } from '../lib/use-dialog';
 import {
   OFFICIAL_MEASUREMENTS,
   HOW_TO_MEASURE_GUIDE,
@@ -15,6 +16,8 @@ import {
 export function SizeGuideModal() {
   const { isSizeGuideOpen, closeSizeGuide, selectedSize, setSelectedSize } = useCart();
   const [unit, setUnit] = useState<'inches' | 'cm'>('inches');
+
+  const dialogRef = useDialog(isSizeGuideOpen, closeSizeGuide);
 
   if (!isSizeGuideOpen) return null;
 
@@ -32,6 +35,11 @@ export function SizeGuideModal() {
 
         {/* Modal Window */}
         <motion.div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Size guide"
+          tabIndex={-1}
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}

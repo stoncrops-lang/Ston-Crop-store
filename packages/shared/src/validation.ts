@@ -8,6 +8,8 @@ export const indianPincodeRegex = /^[1-9][0-9]{5}$/;
 
 export const sizeEnumSchema = z.enum(['S', 'M', 'L']);
 
+export const colorEnumSchema = z.enum(['white', 'black']);
+
 export const shippingAddressSchema = z.object({
   fullName: z
     .string()
@@ -17,7 +19,7 @@ export const shippingAddressSchema = z.object({
   phone: z
     .string()
     .trim()
-    .transform((val) => val.replace(/[\s\-+]/g, '').replace(/^91/, ''))
+    .transform((val) => val.replace(/[\s\-+]/g, '').replace(/^91(?=\d{10}$)/, ''))
     .refine((val) => indianPhoneRegex.test(val), {
       message: 'Please enter a valid 10-digit Indian mobile number',
     }),
@@ -61,16 +63,16 @@ export const shippingAddressSchema = z.object({
 
 export const createOrderSchema = z.object({
   size: sizeEnumSchema,
+  color: colorEnumSchema,
   quantity: z.number().int().min(1).max(5, 'Maximum 5 pieces per order'),
   shippingAddress: shippingAddressSchema,
-  sessionId: z.string().optional(),
 });
 
 export const verifyPaymentSchema = z.object({
   orderId: z.string().uuid('Invalid order ID'),
-  razorpayOrderId: z.string().min(1, 'Razorpay order ID required'),
-  razorpayPaymentId: z.string().min(1, 'Razorpay payment ID required'),
-  razorpaySignature: z.string().min(1, 'Razorpay signature required'),
+  razorpayOrderId: z.string().min(1, 'Razorpay order ID required').max(100),
+  razorpayPaymentId: z.string().min(1, 'Razorpay payment ID required').max(100),
+  razorpaySignature: z.string().min(1, 'Razorpay signature required').max(200),
 });
 
 export const reviewSubmissionSchema = z.object({
@@ -86,14 +88,14 @@ export const reviewSubmissionSchema = z.object({
     .trim()
     .min(10, 'Review must be at least 10 characters')
     .max(1000, 'Review cannot exceed 1000 characters'),
-  orderNumber: z.string().trim().optional(),
+  orderNumber: z.string().trim().max(20).optional(),
   // Honeypot field for bot protection
-  website_url: z.string().max(0, 'Spam detected').optional(),
+  website_url: z.string().max(500).optional(),
 });
 
 export const updateInventorySchema = z.object({
   variantId: z.string().uuid(),
-  availableStock: z.number().int().min(0, 'Stock cannot be negative'),
+  availableStock: z.number().int().min(0, 'Stock cannot be negative').max(100000),
   lowStockThreshold: z.number().int().min(0).optional(),
 });
 
@@ -107,6 +109,34 @@ export const updateOrderStatusSchema = z.object({
     'delivered',
     'cancelled',
     'refunded',
-  ]),
+  ]).optional(),
   notes: z.string().max(500).optional(),
+});
+
+export const analyticsEventSchema = z.object({
+  sessionId: z.string().regex(/^sc_[a-z0-9_-]{8,80}$/i),
+  eventType: z.enum([
+    'page_view',
+    'product_view',
+    'size_select',
+    'size_guide_open',
+    'add_to_cart',
+    'buy_now_click',
+    'checkout_start',
+    'payment_attempt',
+    'payment_success',
+    'payment_failed',
+  ]),
+  pagePath: z.string().max(200).optional(),
+  metadata: z
+    .record(z.string().max(40), z.union([z.string().max(100), z.number(), z.boolean()]))
+    .refine((m) => Object.keys(m).length <= 10)
+    .optional(),
+});
+
+export const heartbeatSchema = z.object({
+  sessionId: z.string().regex(/^sc_[a-z0-9_-]{8,80}$/i),
+  isClosing: z.boolean().optional(),
+  referrer: z.string().max(300).optional(),
+  utmSource: z.string().max(100).optional(),
 });

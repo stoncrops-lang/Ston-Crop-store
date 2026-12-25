@@ -6,7 +6,7 @@ function getSessionId(): string {
   if (typeof window === 'undefined') return '';
   let id = sessionStorage.getItem('sc_session_id');
   if (!id) {
-    id = 'sc_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
+    id = 'sc_' + crypto.randomUUID();
     sessionStorage.setItem('sc_session_id', id);
   }
   return id;
@@ -36,12 +36,18 @@ export function startHeartbeat(): () => void {
   if (typeof window === 'undefined') return () => {};
 
   const sessionId = getSessionId();
+  const utmSource = new URLSearchParams(window.location.search).get('utm_source')?.slice(0, 100) || undefined;
+  let referrer: string | undefined;
+  try {
+    const from = new URL(document.referrer);
+    if (from.host !== window.location.host) referrer = from.origin;
+  } catch {}
   const sendBeat = () => {
     try {
       fetch('/api/analytics/heartbeat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId }),
+        body: JSON.stringify({ sessionId, referrer, utmSource }),
       }).catch(() => {});
     } catch {}
   };
@@ -62,10 +68,10 @@ export function startHeartbeat(): () => void {
     } catch {}
   };
 
-  window.addEventListener('beforeunload', onUnload);
+  window.addEventListener('pagehide', onUnload);
 
   return () => {
     clearInterval(interval);
-    window.removeEventListener('beforeunload', onUnload);
+    window.removeEventListener('pagehide', onUnload);
   };
 }

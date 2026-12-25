@@ -25,11 +25,12 @@
 High-demand drops can produce dozens of simultaneous checkout attempts within the same second. STONCROPS implements atomic row-level locking via PostgreSQL:
 
 ```sql
-SELECT available_stock FROM public.inventory WHERE variant_id = p_variant_id FOR UPDATE;
+UPDATE public.inventory SET available_stock = available_stock - p_quantity ...
+WHERE variant_id = v_variant_id AND available_stock >= p_quantity;
 ```
 
 This guarantees that:
 - Available stock is decremented and reserved during the checkout initiation.
-- Overselling is mathematically impossible even under intense concurrent load.
-- If checkout is abandoned or times out, `release_expired_reservations()` restores the stock to `available_stock`.
+- Two buyers can never take the same last piece.
+- If checkout is abandoned or times out, the next checkout runs `release_expired_reservations()`, which restores the stock to `available_stock`.
 - On verified payment success, `commit_order_stock()` atomically transfers reserved inventory into `sold_stock`.

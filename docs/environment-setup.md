@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Node.js >= 18.18.0 (Node 20+ recommended)
+- Node.js >= 20.9
 - pnpm >= 8.0.0
 - Supabase CLI (optional for local DB emulation)
 - Git
@@ -23,10 +23,11 @@ cp .env.example apps/admin/.env.local
 ```
 
 Fill in your actual keys for:
-- Supabase (URL, Anon Key, Service Role Key)
+- Supabase (URL, Service Role Key)
 - Razorpay (Key ID, Key Secret, Webhook Secret)
 - WhatsApp Cloud API (Token, Phone ID, Owner Phone)
 - Resend (API Key, Owner Email)
+- Admin login: run `node scripts/generate-secrets.mjs`
 
 ## Step 3: Run Local Development Servers
 

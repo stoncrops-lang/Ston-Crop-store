@@ -1,33 +1,13 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-// Browser / Public Client (RLS protected)
-export function getSupabaseBrowserClient(): SupabaseClient {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.warn(
-      '[Supabase] Warning: NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY is not configured.'
-    );
-  }
-
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-    },
-  });
-}
-
-// Server-side Service Role Client (Administrative / Webhook / Atomic Orders)
+// The browser never talks to Supabase directly: every read and write goes through
+// our API routes, which use this server-side client.
 export function getSupabaseServiceClient(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
   if (!supabaseUrl || !serviceRoleKey) {
-    console.warn(
-      '[Supabase Service Client] SUPABASE_SERVICE_ROLE_KEY is not set. Administrative DB actions will fail.'
-    );
+    throw new Error('Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
   }
 
   return createClient(supabaseUrl, serviceRoleKey, {

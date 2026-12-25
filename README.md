@@ -10,7 +10,7 @@ A production-ready e-commerce platform built for **STONCROPS** — engineered fo
 - **Core Product:** `STONCROPS — Drop 01: Embroidered Edition`
 - **Garment Profile:** Full-sleeve oversized T-shirt in heavyweight Loopnet fabric.
 - **Silhouette:** Boxy drop-shoulder relaxed streetwear drape.
-- **Base Colour:** Off-white / Cream (`#FAF8F5`).
+- **Colours:** Off-White / Cream and Jet Black.
 - **Signature Embroidery:** Bespoke burgundy floral embroidery (`#722F37`) cascading down both sleeves.
 - **Chest Branding:** Minimalist `STONCROPS` typography.
 - **Pricing:** ₹1,199 (All Taxes Included).
@@ -60,7 +60,8 @@ stoncrops/
 │   ├── architecture.md         # System Topology & Concurrency Design
 │   ├── database.md             # Entity Relationships & Row-Level Security
 │   ├── security.md             # Threat Model, CSP, Rate Limiting & Signatures
-│   ├── deployment.md           # Vercel & Cloudflare Setup
+│   ├── deployment.md           # Deployment summary
+│   ├── hosting-and-domain.md   # Go-live guide: Vercel, Supabase, Spaceship, Razorpay
 │   └── environment-setup.md    # Developer Local Machine Setup
 │
 ├── .env.example                # Canonical Template for Environment Variables
@@ -75,7 +76,7 @@ stoncrops/
 - **Zero forced account creation:** Direct checkout designed for social media acquisition.
 - **Address Validation:** Strict validation for 10-digit Indian mobile numbers and 6-digit PIN codes.
 - **Server-Side Razorpay Payment Integration:** Timing-safe HMAC-SHA256 signature verification (`crypto.timingSafeEqual`). Never relies on client-side success callbacks.
-- **Atomic Stock Reservation:** PostgreSQL `SELECT ... FOR UPDATE` prevents overselling during high-concurrency drop releases.
+- **Atomic Stock Reservation:** A single conditional database update prevents overselling.
 
 ### B. Admin Management Console (PWA Ready)
 - **Real-Time Telemetry:** Computes true live visitor count via 30-second session heartbeats with automatic expiry.
@@ -87,14 +88,14 @@ stoncrops/
 ### C. Resilient Asynchronous Notifications
 - **WhatsApp Cloud API:** Instant owner alert with customer name, phone, size, quantity, and total amount.
 - **Transactional Email:** Responsive HTML customer order confirmations and founder notifications via Resend API.
-- **Non-blocking Guarantee:** Notification errors are logged in `public.notifications` with retry capability; they never interrupt or fail a paid order.
+- **Non-blocking Guarantee:** Notification errors are logged in `public.notifications` and never interrupt or fail a paid order.
 
 ---
 
 ## 4. Getting Started
 
 ### Prerequisites
-- Node.js >= 18.18.0
+- Node.js >= 20.9
 - pnpm >= 8.0.0
 
 ### Installation
@@ -129,6 +130,6 @@ pnpm dev:admin
 
 ## 5. Security & Verification
 
-- **Row Level Security (RLS):** Enabled across all 17 database tables. Anonymous clients cannot access customer or payment records.
+- **Row Level Security (RLS):** On for every table, with no public access at all.
 - **Idempotent Webhooks:** Razorpay webhooks reject duplicate transactions.
 - **HTTP Security Headers:** Strict Content Security Policy, HSTS, X-Frame-Options, and X-Content-Type-Options active on all routes.

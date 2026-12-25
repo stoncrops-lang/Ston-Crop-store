@@ -38,7 +38,8 @@ import {
   BarChart3,
   Check,
 } from 'lucide-react';
-import { BRAND_NAME, INSTAGRAM_URL } from '@stoncrops/shared';
+import { BRAND_NAME, INSTAGRAM_URL, PRODUCT_COLORS, SITE_URL } from '@stoncrops/shared';
+import type { GarmentColor } from '@stoncrops/types';
 
 type AdminTab =
   | 'overview'
@@ -83,7 +84,6 @@ export default function AdminDashboardPage() {
     rating: 5,
     title: '',
     comment: '',
-    isVerifiedPurchase: true,
     status: 'approved' as 'approved' | 'pending',
   });
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -109,8 +109,6 @@ export default function AdminDashboardPage() {
   const [announcementText, setAnnouncementText] = useState(
     'FREE SHIPPING ON ALL ORDERS ACROSS INDIA — EMBROIDERED EDITION'
   );
-  const [heroHeadline, setHeroHeadline] = useState('STONCROPS');
-  const [contactEmail, setContactEmail] = useState('contact@stoncrops.com');
   const [settingsSaved, setSettingsSaved] = useState(false);
 
   useEffect(() => {
@@ -126,6 +124,7 @@ export default function AdminDashboardPage() {
     fetchReviews();
     fetchCustomers();
     fetchImages();
+    fetchSettings();
   };
 
   const fetchMetrics = async () => {
@@ -278,7 +277,6 @@ export default function AdminDashboardPage() {
         rating: 5,
         title: '',
         comment: '',
-        isVerifiedPurchase: true,
         status: 'approved',
       });
       setReviewToast({ type: 'success', message: 'Customer testimonial added successfully!' });
@@ -291,21 +289,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const seedSampleReviews = async () => {
-    try {
-      const res = await fetch('/api/admin/reviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_defaults' }),
-      });
-      if (res.ok) {
-        setReviewToast({ type: 'success', message: 'Sample verified reviews seeded!' });
-        setTimeout(() => setReviewToast(null), 3000);
-        fetchReviews();
-      }
-    } catch {}
-  };
-
   // Image Gallery Handlers
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -316,8 +299,8 @@ export default function AdminDashboardPage() {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setImageToast({ type: 'error', message: 'Photograph exceeds 5MB size limit.' });
+    if (file.size > 4 * 1024 * 1024) {
+      setImageToast({ type: 'error', message: 'Photograph is larger than 4 MB.' });
       return;
     }
 
@@ -400,48 +383,41 @@ export default function AdminDashboardPage() {
     } catch {}
   };
 
-  const seedDefaultImages = async () => {
-    try {
-      setUploadingImage(true);
-      const res = await fetch('/api/admin/images', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_defaults' }),
-      });
-      if (res.ok) {
-        setImageToast({ type: 'success', message: 'Default campaign placeholders seeded!' });
-        setTimeout(() => setImageToast(null), 2500);
-        fetchImages();
-      }
-    } catch {
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
   const copyImageUrl = (id: string, url: string) => {
     navigator.clipboard.writeText(url);
     setCopiedUrlId(id);
     setTimeout(() => setCopiedUrlId(null), 2000);
   };
 
+  const fetchSettings = async () => {
+    try {
+      const res = await fetch('/api/admin/settings');
+      const data = await res.json();
+      const bar = data.settings?.find((x: { key: string }) => x.key === 'announcement_bar');
+      if (bar?.value?.text) setAnnouncementText(bar.value.text);
+    } catch {}
+  };
+
   const saveStoreSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch('/api/admin/settings', {
+      const res = await fetch('/api/admin/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           key: 'announcement_bar',
-          value: { text: announcementText, enabled: true },
+          value: { text: announcementText.trim(), enabled: true },
         }),
       });
+      if (!res.ok) throw new Error();
       setSettingsSaved(true);
       setTimeout(() => setSettingsSaved(false), 2000);
-    } catch {}
+    } catch {
+      alert('Could not save. Please try again.');
+    }
   };
 
-  if (authLoading) {
+  if (authLoading || !user) {
     return (
       <div className="min-h-screen bg-obsidian-950 flex items-center justify-center text-zinc-400 text-xs">
         <Loader2 className="w-5 h-5 animate-spin mr-2 text-burgundy-500" />
@@ -483,7 +459,7 @@ export default function AdminDashboardPage() {
           </button>
 
           <a
-            href="/"
+            href={SITE_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 px-2.5 py-1 rounded transition-colors"
@@ -493,9 +469,9 @@ export default function AdminDashboardPage() {
           </a>
 
           <div className="hidden sm:block text-right border-l border-zinc-800 pl-4">
-            <span className="font-bold text-white block text-xs">{user?.fullName || 'STONCROPS Founder'}</span>
+            <span className="font-bold text-white block text-xs">{user?.email}</span>
             <span className="text-[10px] text-zinc-400 uppercase tracking-wider">
-              {user?.role?.replace('_', ' ') || 'SUPER ADMIN'}
+              Owner
             </span>
           </div>
 
@@ -1041,7 +1017,7 @@ export default function AdminDashboardPage() {
                         </span>
                       </div>
                       <div className="text-[11px] text-zinc-400">
-                        {o.customers?.full_name || o.shipping_address?.full_name || 'Guest'}
+                        {o.shipping_address?.fullName || 'Guest'}
                       </div>
                       <div className="flex items-center justify-between pt-1">
                         <span
@@ -1094,10 +1070,10 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4 font-mono font-bold text-white">{o.order_number}</td>
                           <td className="py-3 px-4">
                             <span className="block font-semibold text-zinc-200">
-                              {o.customers?.full_name || o.shipping_address?.full_name || 'Customer'}
+                              {o.shipping_address?.fullName || 'Customer'}
                             </span>
                             <span className="text-[10px] text-zinc-400">
-                              {o.customers?.phone || o.shipping_address?.phone || '-'}
+                              {o.shipping_address?.phone || '-'}
                             </span>
                           </td>
                           <td className="py-3 px-4 font-mono font-bold text-white">
@@ -1161,7 +1137,7 @@ export default function AdminDashboardPage() {
                   Size-Specific Inventory Management
                 </h2>
                 <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">
-                  Manage live stock independently for S, M, and L. Stock changes reflect immediately on the storefront.
+                  Manage live stock independently for S, M, and L. Checkout always uses the live number; the store page updates within about 5 minutes.
                 </p>
               </div>
 
@@ -1175,13 +1151,13 @@ export default function AdminDashboardPage() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                   {inventory.map((item) => {
-                  const size = item.product_variants?.size || 'M';
-                  const sku = item.product_variants?.sku || 'SC-EMB';
-                  const isEditing = editingVariantId === item.variant_id;
+                  const size = item.size;
+                  const sku = item.sku;
+                  const isEditing = editingVariantId === item.variantId;
 
                   return (
                     <div
-                      key={item.id}
+                      key={item.variantId}
                       className="bg-obsidian-900 border border-zinc-800 p-4 sm:p-6 space-y-4 relative"
                     >
                       <div className="flex items-center justify-between">
@@ -1195,7 +1171,7 @@ export default function AdminDashboardPage() {
                           </div>
                         </div>
 
-                        {item.available_stock <= 5 && (
+                        {item.available <= item.lowStockThreshold && (
                           <span className="px-2 py-0.5 bg-red-950 text-red-400 text-[10px] font-bold uppercase rounded border border-red-900 flex items-center gap-1">
                             <AlertTriangle className="w-3 h-3" />
                             Low Stock
@@ -1206,15 +1182,15 @@ export default function AdminDashboardPage() {
                       <div className="grid grid-cols-3 gap-2 text-center bg-obsidian-950 p-3 border border-zinc-850">
                         <div>
                           <span className="text-[9px] uppercase tracking-wider text-zinc-400 block">Available</span>
-                          <span className="text-lg font-black text-white">{item.available_stock}</span>
+                          <span className="text-lg font-black text-white">{item.available}</span>
                         </div>
                         <div>
                           <span className="text-[9px] uppercase tracking-wider text-zinc-400 block">Reserved</span>
-                          <span className="text-lg font-black text-amber-400">{item.reserved_stock || 0}</span>
+                          <span className="text-lg font-black text-amber-400">{item.reserved}</span>
                         </div>
                         <div>
                           <span className="text-[9px] uppercase tracking-wider text-zinc-400 block">Sold</span>
-                          <span className="text-lg font-black text-emerald-400">{item.sold_stock || 0}</span>
+                          <span className="text-lg font-black text-emerald-400">{item.sold}</span>
                         </div>
                       </div>
 
@@ -1232,7 +1208,7 @@ export default function AdminDashboardPage() {
                               className="w-full bg-obsidian-950 border border-zinc-700 px-3 py-1.5 text-xs text-white focus:outline-none"
                             />
                             <button
-                              onClick={() => saveInventoryStock(item.variant_id)}
+                              onClick={() => saveInventoryStock(item.variantId)}
                               className="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white text-xs font-bold uppercase rounded cursor-pointer"
                             >
                               Save
@@ -1248,8 +1224,8 @@ export default function AdminDashboardPage() {
                       ) : (
                         <button
                           onClick={() => {
-                            setEditingVariantId(item.variant_id);
-                            setEditStockVal(item.available_stock);
+                            setEditingVariantId(item.variantId);
+                            setEditStockVal(item.available);
                           }}
                           className="w-full py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
                         >
@@ -1291,8 +1267,8 @@ export default function AdminDashboardPage() {
                     <span className="text-white">Loopnet Heavyweight Cotton Knit</span>
                   </div>
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Base Colour</span>
-                    <span className="text-white">Off-white / Cream</span>
+                    <span className="text-[10px] uppercase font-bold text-zinc-400 block">Colours</span>
+                    <span className="text-white">Off-White / Cream • Jet Black</span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold text-zinc-400 block">Silhouette</span>
@@ -1337,20 +1313,11 @@ export default function AdminDashboardPage() {
                     Campaign Photography & Media Assets
                   </h2>
                   <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">
-                    Upload official campaign photography. Images reflect dynamically across the storefront and zoom viewer.
+                    Photo library. The storefront gallery currently uses the photos built into the website, not this library.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {images.length === 0 && (
-                    <button
-                      onClick={seedDefaultImages}
-                      disabled={uploadingImage}
-                      className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold uppercase tracking-wider rounded transition-colors cursor-pointer"
-                    >
-                      Seed Default Placeholders
-                    </button>
-                  )}
                   <label className="px-4 py-2 bg-white hover:bg-cream-100 text-obsidian-950 text-xs font-bold uppercase tracking-wider rounded cursor-pointer flex items-center gap-1.5 shadow-sm transition-all">
                     <Upload className="w-3.5 h-3.5" />
                     <span>Upload Photograph</span>
@@ -1470,16 +1437,8 @@ export default function AdminDashboardPage() {
                   <div>
                     <h3 className="text-sm font-bold text-white uppercase tracking-wider">No Photography Uploaded</h3>
                     <p className="text-xs text-zinc-500 max-w-sm mx-auto mt-1">
-                      Upload your official product photographs or seed temporary campaign placeholders.
+                      Upload your official product photographs.
                     </p>
-                  </div>
-                  <div className="pt-2">
-                    <button
-                      onClick={seedDefaultImages}
-                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold uppercase tracking-wider rounded"
-                    >
-                      Seed 4 Default Editorial Placeholders
-                    </button>
                   </div>
                 </div>
               ) : (
@@ -1566,14 +1525,6 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {reviews.length === 0 && (
-                    <button
-                      onClick={seedSampleReviews}
-                      className="px-3 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold uppercase rounded cursor-pointer"
-                    >
-                      Seed Verified Reviews
-                    </button>
-                  )}
                   <button
                     onClick={() => setShowAddReviewModal(true)}
                     className="px-4 py-2 bg-white hover:bg-cream-100 text-obsidian-950 text-xs font-bold uppercase tracking-wider rounded cursor-pointer flex items-center gap-1.5 shadow-sm"
@@ -1628,14 +1579,6 @@ export default function AdminDashboardPage() {
                 {filteredReviews.length === 0 ? (
                   <div className="bg-obsidian-900 border border-zinc-800 p-10 text-center space-y-2">
                     <p className="text-zinc-400 text-xs">No reviews found under the selected filter.</p>
-                    {reviews.length === 0 && (
-                      <button
-                        onClick={seedSampleReviews}
-                        className="text-xs text-burgundy-400 font-bold uppercase hover:underline"
-                      >
-                        Click here to seed sample verified reviews
-                      </button>
-                    )}
                   </div>
                 ) : (
                   filteredReviews.map((rev) => (
@@ -1719,7 +1662,7 @@ export default function AdminDashboardPage() {
                 <div className="fixed inset-0 bg-obsidian-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                   <div className="bg-obsidian-900 border border-zinc-800 p-6 rounded max-w-md w-full space-y-4 animate-fade-in">
                     <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-white">Add Verified Customer Testimonial</h3>
+                      <h3 className="text-sm font-bold uppercase tracking-wider text-white">Add Customer Testimonial</h3>
                       <button
                         onClick={() => setShowAddReviewModal(false)}
                         className="text-zinc-400 hover:text-white"
@@ -1751,6 +1694,8 @@ export default function AdminDashboardPage() {
                           <option value={5}>★★★★★ (5 Stars - Exceptional)</option>
                           <option value={4}>★★★★☆ (4 Stars - Great)</option>
                           <option value={3}>★★★☆☆ (3 Stars - Average)</option>
+                          <option value={2}>★★☆☆☆ (2 Stars)</option>
+                          <option value={1}>★☆☆☆☆ (1 Star)</option>
                         </select>
                       </div>
 
@@ -1777,17 +1722,10 @@ export default function AdminDashboardPage() {
                         />
                       </div>
 
-                      <div className="flex items-center gap-4 pt-1">
-                        <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
-                          <input
-                            type="checkbox"
-                            checked={newReviewForm.isVerifiedPurchase}
-                            onChange={(e) => setNewReviewForm({ ...newReviewForm, isVerifiedPurchase: e.target.checked })}
-                            className="rounded bg-obsidian-950 border-zinc-700"
-                          />
-                          <span>Mark as Verified Buyer</span>
-                        </label>
-                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        Only add words a real customer gave you. The Verified badge is added automatically when a
+                        review is linked to a paid order.
+                      </p>
 
                       <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
                         <button
@@ -1836,7 +1774,7 @@ export default function AdminDashboardPage() {
                       <div className="flex justify-between items-baseline">
                         <span className="font-bold text-white text-xs">{c.full_name}</span>
                         <span className="text-[10px] text-zinc-400">
-                          {c.total_orders || 1} Orders
+                          {c.total_orders || 0} Orders
                         </span>
                       </div>
                       <p className="text-xs text-zinc-300 font-mono">{c.phone}</p>
@@ -1871,9 +1809,9 @@ export default function AdminDashboardPage() {
                           <td className="py-3 px-4 font-bold text-white">{c.full_name}</td>
                           <td className="py-3 px-4 text-zinc-300 font-mono">{c.phone}</td>
                           <td className="py-3 px-4 text-zinc-400">{c.email}</td>
-                          <td className="py-3 px-4 font-mono font-bold text-white">{c.total_orders || 1}</td>
+                          <td className="py-3 px-4 font-mono font-bold text-white">{c.total_orders || 0}</td>
                           <td className="py-3 px-4 font-mono font-bold text-emerald-400">
-                            ₹{(c.total_spent || 1199).toLocaleString('en-IN')}
+                            ₹{(c.total_spent || 0).toLocaleString('en-IN')}
                           </td>
                         </tr>
                       ))
@@ -1892,7 +1830,7 @@ export default function AdminDashboardPage() {
                   Storefront Configuration
                 </h2>
                 <p className="text-[11px] sm:text-xs text-zinc-400 mt-0.5">
-                  Update customer announcements, hero copy, and contact channels.
+                  Text shown in the bar at the top of the store. Changes appear within about 5 minutes.
                 </p>
               </div>
 
@@ -1905,30 +1843,6 @@ export default function AdminDashboardPage() {
                     type="text"
                     value={announcementText}
                     onChange={(e) => setAnnouncementText(e.target.value)}
-                    className="w-full bg-obsidian-900 border border-zinc-800 p-2.5 text-white focus:outline-none focus:border-zinc-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-zinc-400 block mb-1">
-                    Hero Section Headline
-                  </label>
-                  <input
-                    type="text"
-                    value={heroHeadline}
-                    onChange={(e) => setHeroHeadline(e.target.value)}
-                    className="w-full bg-obsidian-900 border border-zinc-800 p-2.5 text-white focus:outline-none focus:border-zinc-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] uppercase font-bold text-zinc-400 block mb-1">
-                    Customer Support Email
-                  </label>
-                  <input
-                    type="email"
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
                     className="w-full bg-obsidian-900 border border-zinc-800 p-2.5 text-white focus:outline-none focus:border-zinc-600"
                   />
                 </div>
@@ -1979,22 +1893,26 @@ export default function AdminDashboardPage() {
                     </span>
                     <div className="bg-obsidian-950 p-3 border border-zinc-850 space-y-1">
                       <p className="font-bold text-white">
-                        {selectedOrderDetails.customers?.full_name ||
-                          selectedOrderDetails.shipping_address?.full_name}
+                        {selectedOrderDetails.shipping_address?.fullName}
                       </p>
                       <p className="text-zinc-300 font-mono">
-                        {selectedOrderDetails.customers?.phone ||
-                          selectedOrderDetails.shipping_address?.phone}
+                        {selectedOrderDetails.shipping_address?.phone}
                       </p>
                       <p className="text-zinc-400">
-                        {selectedOrderDetails.customers?.email ||
-                          selectedOrderDetails.shipping_address?.email}
+                        {selectedOrderDetails.shipping_address?.email}
                       </p>
                       <p className="text-zinc-300 pt-1">
-                        {selectedOrderDetails.shipping_address?.address_line1},{' '}
+                        {[
+                          selectedOrderDetails.shipping_address?.houseBuilding,
+                          selectedOrderDetails.shipping_address?.streetAddress,
+                          selectedOrderDetails.shipping_address?.areaLocality,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                        <br />
                         {selectedOrderDetails.shipping_address?.city},{' '}
                         {selectedOrderDetails.shipping_address?.state} —{' '}
-                        {selectedOrderDetails.shipping_address?.postal_code}
+                        {selectedOrderDetails.shipping_address?.pincode}
                       </p>
                     </div>
                   </div>
@@ -2006,7 +1924,17 @@ export default function AdminDashboardPage() {
                     <div className="bg-obsidian-950 p-3 border border-zinc-850 flex items-center justify-between">
                       <div>
                         <span className="font-bold text-white block">STONCROPS — Embroidered Edition</span>
-                        <span className="text-[10px] text-zinc-400">Size: S / M / L</span>
+                        {(selectedOrderDetails.order_items || []).map((item: any) => (
+                          <span key={item.id} className="text-xs text-zinc-200 block">
+                            {PRODUCT_COLORS[item.color as GarmentColor]?.label || 'Colour not recorded'} • Size{' '}
+                            {item.size} • Qty {item.quantity}
+                          </span>
+                        ))}
+                        {selectedOrderDetails.notes && (
+                          <span className="text-[11px] text-amber-400 block mt-1 whitespace-pre-line">
+                            {selectedOrderDetails.notes}
+                          </span>
+                        )}
                       </div>
                       <span className="font-mono font-bold text-white">
                         ₹{selectedOrderDetails.total_amount?.toLocaleString('en-IN')}

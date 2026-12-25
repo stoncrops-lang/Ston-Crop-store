@@ -3,6 +3,7 @@ export interface WhatsAppOrderAlertParams {
   customerName: string;
   customerPhone: string;
   productName: string;
+  color: string;
   size: string;
   quantity: number;
   totalAmount: number;
@@ -22,14 +23,7 @@ export async function sendOwnerWhatsAppNotification(
   const ownerNumber = process.env.OWNER_WHATSAPP_NUMBER;
 
   if (!token || !phoneNumberId || !ownerNumber) {
-    console.log(
-      '[WhatsApp] Credentials not configured. Simulated notification for order:',
-      params.orderNumber
-    );
-    return {
-      success: true,
-      messageId: `simulated_${Date.now()}`,
-    };
+    return { success: false, error: 'WhatsApp not configured' };
   }
 
   const messageText = `🚨 *NEW STONCROPS ORDER RECEIVED* 🚨
@@ -40,6 +34,7 @@ export async function sendOwnerWhatsAppNotification(
 *Destination:* ${params.city}, ${params.state}
 
 *Product:* ${params.productName}
+*Colour:* ${params.color}
 *Size:* ${params.size}
 *Quantity:* ${params.quantity}
 *Total Paid:* ₹${params.totalAmount.toLocaleString('en-IN')}

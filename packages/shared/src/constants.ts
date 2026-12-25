@@ -1,4 +1,6 @@
-import { GarmentSize, SizeMeasurement } from '@stoncrops/types';
+import { GarmentColor, GarmentSize, SizeMeasurement } from '@stoncrops/types';
+
+export const SITE_URL = 'https://stoncrops.com';
 
 export const BRAND_NAME = 'STONCROPS';
 export const BRAND_TAGLINE = 'EMBROIDERED EDITION';
@@ -6,10 +8,14 @@ export const BRAND_TAGLINE = 'EMBROIDERED EDITION';
 export const PRODUCT_NAME = 'STONCROPS — Embroidered Edition';
 export const PRODUCT_SLUG = 'embroidered-edition';
 export const PRODUCT_PRICE = 1199; // ₹1,199
+export const PRODUCT_COLORS: Record<GarmentColor, { label: string; image: string }> = {
+  white: { label: 'Off-White', image: '/images/product/white-front.jpeg' },
+  black: { label: 'Jet Black', image: '/images/product/black-front.jpeg' },
+};
 export const PRODUCT_CURRENCY = 'INR';
 export const FREE_SHIPPING_TEXT = 'FREE SHIPPING ACROSS INDIA';
 
-export const INSTAGRAM_URL = 'https://www.instagram.com/stonecrops.in?hvrq=MWh2MDUyeWo4cTVyMw==';
+export const INSTAGRAM_URL = 'https://www.instagram.com/stonecrops.in';
 export const INSTAGRAM_HANDLE = '@stonecrops.in';
 
 export const OFFICIAL_MEASUREMENTS: Record<GarmentSize, SizeMeasurement> = {

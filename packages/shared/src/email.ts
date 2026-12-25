@@ -1,8 +1,11 @@
+import { escapeHtml as e } from './security';
+
 export interface SendCustomerConfirmationParams {
   toEmail: string;
   customerName: string;
   orderNumber: string;
   productName: string;
+  color: string;
   size: string;
   quantity: number;
   totalAmount: number;
@@ -22,6 +25,7 @@ export interface SendOwnerAlertParams {
   customerPhone: string;
   customerEmail: string;
   productName: string;
+  color: string;
   size: string;
   quantity: number;
   totalAmount: number;
@@ -34,8 +38,7 @@ export async function sendCustomerOrderConfirmation(
   const fromEmail = process.env.EMAIL_FROM || 'STONCROPS <orders@stoncrops.com>';
 
   if (!apiKey) {
-    // Manual email dispatch mode as requested by store owner
-    return { success: true, id: `manual_dispatch_${Date.now()}` };
+    return { success: false, error: 'Email not configured (RESEND_API_KEY missing)' };
   }
 
   const html = `
@@ -62,14 +65,14 @@ export async function sendCustomerOrderConfirmation(
           
           <h2 style="color: #fff; margin-bottom: 8px;">Order Confirmed: #${params.orderNumber}</h2>
           <p style="color: #a1a1aa; line-height: 1.6;">
-            Hello ${params.customerName},<br />
+            Hello ${e(params.customerName)},<br />
             Thank you for purchasing from STONCROPS. Your order is officially confirmed and being prepared for dispatch.
           </p>
 
           <div class="card">
             <h3 style="margin-top: 0; color: #fff; font-size: 16px;">Garment Summary</h3>
-            <p style="margin: 4px 0; color: #e4e4e7;"><strong>${params.productName}</strong></p>
-            <p style="margin: 4px 0; color: #a1a1aa;">Size: <span class="badge">${params.size}</span> &nbsp;|&nbsp; Quantity: ${params.quantity}</p>
+            <p style="margin: 4px 0; color: #e4e4e7;"><strong>${e(params.productName)}</strong></p>
+            <p style="margin: 4px 0; color: #a1a1aa;">Colour: ${e(params.color)} &nbsp;|&nbsp; Size: <span class="badge">${e(params.size)}</span> &nbsp;|&nbsp; Quantity: ${e(params.quantity)}</p>
             <p style="margin: 12px 0 4px 0; color: #a1a1aa;">Shipping: <strong style="color: #4ade80;">FREE (Across India)</strong></p>
             <div style="border-top: 1px solid #2a2a30; margin-top: 16px; padding-top: 16px; display: flex; justify-content: space-between; align-items: baseline;">
               <span style="color: #a1a1aa;">Amount Paid:</span>
@@ -80,9 +83,9 @@ export async function sendCustomerOrderConfirmation(
           <div class="card">
             <h3 style="margin-top: 0; color: #fff; font-size: 16px;">Delivery Address</h3>
             <p style="color: #d4d4d8; line-height: 1.5; margin: 0;">
-              ${params.shippingAddress.houseBuilding}, ${params.shippingAddress.streetAddress}<br />
-              ${params.shippingAddress.areaLocality}<br />
-              ${params.shippingAddress.city}, ${params.shippingAddress.state} — ${params.shippingAddress.pincode}
+              ${e(params.shippingAddress.houseBuilding)}, ${e(params.shippingAddress.streetAddress)}<br />
+              ${e(params.shippingAddress.areaLocality)}<br />
+              ${e(params.shippingAddress.city)}, ${e(params.shippingAddress.state)} — ${e(params.shippingAddress.pincode)}
             </p>
           </div>
 
@@ -139,18 +142,18 @@ export async function sendOwnerOrderAlert(
   const fromEmail = process.env.EMAIL_FROM || 'STONCROPS System <orders@stoncrops.com>';
 
   if (!apiKey || !ownerEmail) {
-    // Manual email dispatch mode
-    return { success: true, id: `manual_owner_dispatch_${Date.now()}` };
+    return { success: false, error: 'Email not configured (RESEND_API_KEY or OWNER_EMAIL missing)' };
   }
 
   const html = `
     <h2>🚨 New STONCROPS Order #${params.orderNumber}</h2>
     <p>A new order was placed and verified via Razorpay.</p>
     <ul>
-      <li><strong>Customer:</strong> ${params.customerName} (${params.customerPhone}, ${params.customerEmail})</li>
-      <li><strong>Item:</strong> ${params.productName}</li>
-      <li><strong>Size:</strong> ${params.size}</li>
-      <li><strong>Quantity:</strong> ${params.quantity}</li>
+      <li><strong>Customer:</strong> ${e(params.customerName)} (${e(params.customerPhone)}, ${e(params.customerEmail)})</li>
+      <li><strong>Item:</strong> ${e(params.productName)}</li>
+      <li><strong>Colour:</strong> ${e(params.color)}</li>
+      <li><strong>Size:</strong> ${e(params.size)}</li>
+      <li><strong>Quantity:</strong> ${e(params.quantity)}</li>
       <li><strong>Total Paid:</strong> ₹${params.totalAmount.toLocaleString('en-IN')}</li>
     </ul>
     <p><a href="https://admin.stoncrops.com" style="display:inline-block;padding:10px 20px;background:#000;color:#fff;text-decoration:none;border-radius:6px;">Go to Admin Dashboard</a></p>
@@ -166,7 +169,7 @@ export async function sendOwnerOrderAlert(
       body: JSON.stringify({
         from: fromEmail,
         to: ownerEmail,
-        subject: `[NEW ORDER] #${params.orderNumber} - ₹${params.totalAmount} (${params.size})`,
+        subject: `[NEW ORDER] #${params.orderNumber} - ₹${params.totalAmount} (${params.color}, ${params.size})`,
         html,
       }),
     });

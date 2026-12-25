@@ -1,13 +1,9 @@
-'use client';
-
-import React, { useState } from 'react';
+import React from 'react';
+import Link from 'next/link';
 import { BRAND_NAME, INSTAGRAM_URL, INSTAGRAM_HANDLE, PRODUCT_PRICE } from '@stoncrops/shared';
-import { PoliciesModal, PolicyType } from './PoliciesModal';
 import { Instagram } from 'lucide-react';
 
 export function Footer() {
-  const [activePolicy, setActivePolicy] = useState<PolicyType>(null);
-
   return (
     <>
       <footer className="bg-obsidian-950 text-white border-t border-zinc-900 pt-16 pb-12">
@@ -22,7 +18,7 @@ export function Footer() {
               <p className="text-xs text-zinc-400 font-normal leading-relaxed max-w-sm">
                 Single-product luxury streetwear brand. Engineered with heavyweight Loopnet textiles, architectural drop-shoulder silhouettes, and bespoke floral embroidery.
               </p>
-              <div className="text-[11px] uppercase tracking-wider text-burgundy-500 font-semibold pt-1">
+              <div className="text-[11px] uppercase tracking-wider text-burgundy-300 font-semibold pt-1">
                 Embroidered Edition • ₹{PRODUCT_PRICE.toLocaleString('en-IN')}
               </div>
             </div>
@@ -34,36 +30,29 @@ export function Footer() {
               </h4>
               <ul className="text-xs space-y-2 text-zinc-400">
                 <li>
-                  <button
-                    onClick={() => setActivePolicy('shipping')}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
+                  <Link href="/policies/shipping" className="hover:text-white transition-colors">
                     Shipping & Delivery Policy (Free India Delivery)
-                  </button>
+                  </Link>
                 </li>
                 <li>
-                  <button
-                    onClick={() => setActivePolicy('returns')}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
+                  <Link href="/policies/returns" className="hover:text-white transition-colors">
                     Returns & Size Exchange Policy (7 Days)
-                  </button>
+                  </Link>
                 </li>
                 <li>
-                  <button
-                    onClick={() => setActivePolicy('privacy')}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
+                  <Link href="/policies/privacy" className="hover:text-white transition-colors">
                     Privacy Policy & Data Security
-                  </button>
+                  </Link>
                 </li>
                 <li>
-                  <button
-                    onClick={() => setActivePolicy('terms')}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
+                  <Link href="/policies/terms" className="hover:text-white transition-colors">
                     Terms & Conditions of Purchase
-                  </button>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/contact" className="hover:text-white transition-colors">
+                    Contact Us
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -94,7 +83,7 @@ export function Footer() {
                   <span>{INSTAGRAM_HANDLE}</span>
                 </a>
               </p>
-              <div className="pt-2 text-[10px] text-zinc-500">
+              <div className="pt-2 text-[10px] text-zinc-400">
                 Fulfillment Hub: Bangalore, Karnataka, India
               </div>
             </div>
@@ -102,22 +91,16 @@ export function Footer() {
           </div>
 
           {/* Bottom Disclaimer */}
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-zinc-500 gap-4">
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-[11px] text-zinc-400 gap-4">
             <p>
               &copy; {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.
             </p>
             <p className="tracking-wider uppercase text-[10px]">
-              Secure Payments Powered by Razorpay UPI • Built with Next.js & Supabase
+              Secure payments by Razorpay
             </p>
           </div>
         </div>
       </footer>
-
-      {/* Policy Modal */}
-      <PoliciesModal
-        policy={activePolicy}
-        onClose={() => setActivePolicy(null)}
-      />
     </>
   );
 }

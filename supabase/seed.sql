@@ -70,21 +70,6 @@ INSERT INTO public.inventory (
     ('33333333-3333-4333-8333-333333333333', 20, 0, 0, 5)
 ON CONFLICT (variant_id) DO NOTHING;
 
--- 4. Insert Product Images Placeholders (Easily replaceable via Admin UI)
-INSERT INTO public.product_images (
-    product_id,
-    image_url,
-    alt_text,
-    sort_order,
-    is_primary,
-    caption
-) VALUES
-    ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', '/images/product/front-editorial.webp', 'STONCROPS Embroidered Edition - Front View', 0, true, 'Front view showing STONCROPS chest typography and drop-shoulder silhouette'),
-    ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', '/images/product/sleeve-embroidery.webp', 'STONCROPS - Burgundy Floral Sleeve Embroidery Detail', 1, false, 'Intricate burgundy floral embroidery across sleeve'),
-    ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', '/images/product/back-silhouette.webp', 'STONCROPS - Back View Boxy Drape', 2, false, 'Boxy oversized silhouette and neckline finish'),
-    ('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d', '/images/product/fabric-loopnet.webp', 'STONCROPS - Heavyweight Loopnet Texture', 3, false, 'Heavyweight Loopnet cotton knit texture close-up')
-ON CONFLICT DO NOTHING;
-
 -- 5. Insert Admin Roles
 INSERT INTO public.admin_roles (id, name, description, permissions) VALUES
     ('aaaaaaaa-1111-4aaa-aaaa-111111111111', 'super_admin', 'Full platform administrative access', ARRAY['*']),

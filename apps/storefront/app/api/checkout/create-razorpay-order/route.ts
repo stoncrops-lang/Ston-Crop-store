@@ -1,189 +1,102 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createOrderSchema, PRODUCT_PRICE, getSupabaseServiceClient, createRazorpayOrder } from '@stoncrops/shared';
+import { createOrderSchema, PRODUCT_NAME, PRODUCT_PRICE } from '@stoncrops/shared';
+import {
+  createRazorpayOrder,
+  getClientIp,
+  getSupabaseServiceClient,
+  isSameOrigin,
+  rateLimit,
+} from '@stoncrops/shared/server';
+import { generateOrderNumber, paymentMode } from '../../../../lib/orders';
+
+const fail = (error: string, status: number) =>
+  NextResponse.json({ success: false, error }, { status });
+
+const UNAVAILABLE = 'Checkout is temporarily unavailable. You have not been charged. Please try again shortly.';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const parseResult = createOrderSchema.safeParse(body);
+    if (!isSameOrigin(req.headers)) return fail('Invalid request', 403);
 
-    if (!parseResult.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: parseResult.error.errors[0]?.message || 'Invalid checkout payload',
-        },
-        { status: 400 }
-      );
+    const parsed = createOrderSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return fail(parsed.error.issues[0]?.message || 'Invalid checkout details', 400);
     }
 
-    const { size, quantity, shippingAddress, sessionId } = parseResult.data;
-    const totalAmount = PRODUCT_PRICE * quantity;
-    const amountInPaise = totalAmount * 100;
-    const orderNumber = `SC-${Date.now().toString().slice(-6)}`;
-    const orderToken = `tok_${Math.random().toString(36).substring(2, 15)}_${Date.now()}`;
+    const mode = paymentMode();
+    if (mode === 'unavailable') {
+      console.error('[Checkout] Razorpay keys are missing in production');
+      return fail(UNAVAILABLE, 503);
+    }
 
+    // Each attempt holds stock, so cap how many one visitor can start.
+    if (!(await rateLimit('checkout', getClientIp(req.headers), 8, 600))) {
+      return fail('Too many checkout attempts. Please wait a few minutes and try again.', 429);
+    }
+
+    const { size, color, quantity, shippingAddress } = parsed.data;
+    const orderNumber = generateOrderNumber();
     const supabase = getSupabaseServiceClient();
 
-    // 1. Check stock availability
-    const { data: variantData } = await supabase
-      .from('product_variants')
-      .select('id, inventory (available_stock, id)')
-      .eq('size', size)
-      .single();
-
-    const variantId = variantData?.id;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const currentAvailable = (variantData?.inventory as any)?.[0]?.available_stock ?? 20;
-
-    if (currentAvailable < quantity) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Sorry, Size ${size} is currently sold out or has insufficient stock.`,
-        },
-        { status: 400 }
-      );
-    }
-
-    // 2. Try reserving stock atomically
-    if (variantId && sessionId) {
-      try {
-        await supabase.rpc('reserve_stock', {
-          p_variant_id: variantId,
-          p_quantity: quantity,
-          p_session_id: sessionId,
-          p_hold_seconds: 600, // 10 min hold
-        });
-      } catch (e) {
-        console.warn('[Stock Hold Warning]', e);
-      }
-    }
-
-    // 3. Create Razorpay Order
-    let razorpayOrderId = '';
-    let isTestModeMock = false;
-
-    const hasRazorpayConfig =
-      Boolean(process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID) &&
-      Boolean(process.env.RAZORPAY_KEY_SECRET);
-
-    if (hasRazorpayConfig) {
-      try {
-        const rzpOrder = await createRazorpayOrder({
-          amountInPaise,
-          currency: 'INR',
-          receipt: orderNumber,
-          notes: {
-            size,
-            quantity: String(quantity),
-            customerName: shippingAddress.fullName,
-            customerPhone: shippingAddress.phone,
-          },
-        });
-        razorpayOrderId = rzpOrder.id;
-      } catch (err: unknown) {
-        console.error('[Razorpay Order Creation Failed]', err);
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'Failed to create payment order with gateway. Please try again.',
-          },
-          { status: 500 }
-        );
-      }
-    } else {
-      // Sandbox fallback mode when keys are not yet provided by owner
-      console.warn(
-        '[Payment Notice] Razorpay live keys not yet configured. Operating in test simulation mode.'
-      );
-      razorpayOrderId = `order_sim_${Date.now()}`;
-      isTestModeMock = true;
-    }
-
-    // 4. Record customer and pending order in Supabase
-    let customerId: string | null = null;
-    const { data: customerRecord } = await supabase
-      .from('customers')
-      .select('id')
-      .eq('phone', shippingAddress.phone)
-      .single();
-
-    if (customerRecord) {
-      customerId = customerRecord.id;
-    } else {
-      const { data: newCustomer } = await supabase
-        .from('customers')
-        .insert({
-          full_name: shippingAddress.fullName,
-          phone: shippingAddress.phone,
-          email: shippingAddress.email,
-        })
-        .select('id')
-        .single();
-      if (newCustomer) customerId = newCustomer.id;
-    }
-
-    // 5. Insert Order
-    const { data: orderRecord, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        order_number: orderNumber,
-        customer_id: customerId,
-        total_amount: totalAmount,
-        currency: 'INR',
-        status: 'pending_payment',
-        payment_status: 'pending',
-        shipping_address: shippingAddress,
-        razorpay_order_id: razorpayOrderId,
-        order_token: orderToken,
-      })
-      .select('id')
-      .single();
-
-    if (orderError || !orderRecord) {
-      console.error('[Database Order Insert Error]', orderError);
-      // Fallback mock orderId if table is not yet migrated
-    }
-
-    const orderId = orderRecord?.id || `sim_ord_${Date.now()}`;
-
-    // 6. Insert Order Item
-    if (orderRecord && variantId) {
-      await supabase.from('order_items').insert({
-        order_id: orderRecord.id,
-        variant_id: variantId,
-        product_name: 'STONCROPS — Embroidered Edition',
-        size,
-        quantity,
-        unit_price: PRODUCT_PRICE,
-        total_price: totalAmount,
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      orderId,
-      orderNumber,
-      razorpayOrderId,
-      amount: amountInPaise,
-      currency: 'INR',
-      keyId:
-        process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-        process.env.RAZORPAY_KEY_ID ||
-        'rzp_test_placeholder',
-      isTestModeMock,
-      customer: {
-        name: shippingAddress.fullName,
-        email: shippingAddress.email,
-        phone: shippingAddress.phone,
-      },
+    // 1. Save the order and hold the stock. No saved order means no payment, ever.
+    const { data: created, error: createError } = await supabase.rpc('create_pending_order', {
+      p_order_number: orderNumber,
+      p_order_token: crypto.randomBytes(24).toString('base64url'),
+      p_size: size,
+      p_color: color,
+      p_quantity: quantity,
+      p_unit_price: PRODUCT_PRICE,
+      p_product_name: PRODUCT_NAME,
+      p_shipping: shippingAddress,
     });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error('[Create Order API Error]', message);
-    return NextResponse.json(
-      { success: false, error: 'Internal Server Error' },
-      { status: 500 }
-    );
+    if (createError || !created) {
+      console.error('[Checkout] could not save order', createError?.message);
+      return fail(UNAVAILABLE, 503);
+    }
+    if (!created.success) {
+      return fail(`Sorry, size ${size} is sold out or does not have ${quantity} left.`, 409);
+    }
+
+    const orderId = created.order_id as string;
+    const amount = (created.total_amount as number) * 100;
+
+    // 2. Create the matching Razorpay order and link the two.
+    try {
+      const razorpayOrderId =
+        mode === 'live'
+          ? (
+              await createRazorpayOrder({
+                amountInPaise: amount,
+                receipt: orderNumber,
+                notes: { orderNumber, size, color, quantity: String(quantity) },
+              })
+            ).id
+          : `order_sim_${crypto.randomUUID()}`;
+
+      const { error: linkError } = await supabase
+        .from('orders')
+        .update({ razorpay_order_id: razorpayOrderId })
+        .eq('id', orderId);
+      if (linkError) throw new Error(linkError.message);
+
+      return NextResponse.json({
+        success: true,
+        orderId,
+        orderNumber,
+        razorpayOrderId,
+        amount,
+        currency: 'INR',
+        keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || '',
+        isTestModeMock: mode === 'simulated',
+      });
+    } catch (err) {
+      console.error('[Checkout] payment order failed', String(err));
+      await supabase.rpc('cancel_pending_order', { p_order_id: orderId });
+      return fail('Could not reach the payment gateway. You have not been charged. Please try again.', 502);
+    }
+  } catch (err) {
+    console.error('[Create Order API Error]', String(err));
+    return fail(UNAVAILABLE, 500);
   }
 }

@@ -1,4 +1,6 @@
 export type GarmentSize = 'S' | 'M' | 'L';
+export type GarmentColor = 'white' | 'black';
+export type StockStatus = 'in_stock' | 'low_stock' | 'sold_out';
 
 export interface SizeMeasurement {
   size: GarmentSize;
@@ -237,14 +239,9 @@ export interface AuditLog {
 }
 
 export interface CartItem {
-  productId: string;
-  variantId: string;
-  name: string;
-  subtitle: string;
   size: GarmentSize;
-  price: number;
+  color: GarmentColor;
   quantity: number;
-  imageUrl: string;
 }
 
 export interface CheckoutFormData {
@@ -257,31 +254,4 @@ export interface CheckoutFormData {
   city: string;
   state: string;
   pincode: string;
-}
-
-export interface RazorpayCreateOrderRequest {
-  size: GarmentSize;
-  quantity: number;
-  shippingAddress: CheckoutFormData;
-}
-
-export interface RazorpayCreateOrderResponse {
-  success: boolean;
-  orderId: string;
-  razorpayOrderId: string;
-  amount: number;
-  currency: string;
-  keyId: string;
-  customer: {
-    name: string;
-    email: string;
-    phone: string;
-  };
-}
-
-export interface RazorpayVerifyPaymentRequest {
-  orderId: string;
-  razorpayOrderId: string;
-  razorpayPaymentId: string;
-  razorpaySignature: string;
 }

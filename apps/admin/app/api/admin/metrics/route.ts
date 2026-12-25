@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseServiceClient } from '@stoncrops/shared';
+import { getSupabaseServiceClient } from '@stoncrops/shared/server';
+import { withAdmin } from '../../../../lib/session';
 
-export async function GET() {
-  try {
+export const GET = withAdmin(async () => {
     const supabase = getSupabaseServiceClient();
 
     // 1. Fetch Orders for revenue, counts, and status breakdown
-    const { data: orders } = await supabase
+    const { data: orders, error: ordersError } = await supabase
       .from('orders')
-      .select('id, total_amount, status, payment_status, created_at, shipping_address');
+      .select('id, total_amount, status, payment_status, created_at');
+
+    if (ordersError) throw ordersError;
 
     const allOrders = orders || [];
-    const paidOrders = allOrders.filter((o) => o.payment_status === 'captured' || o.status === 'paid');
+    const paidOrders = allOrders.filter((o) => o.payment_status === 'captured');
     const pendingOrders = allOrders.filter((o) => o.payment_status === 'pending');
     const processingOrders = allOrders.filter((o) => o.status === 'processing');
     const shippedOrders = allOrders.filter((o) => o.status === 'shipped');
@@ -33,13 +35,13 @@ export async function GET() {
     const liveVisitors = liveSessions?.length ?? 0;
 
     // 3. Fetch Total Unique Sessions
-    const { data: allSessions } = await supabase
+    const { data: allSessions, count: sessionCount } = await supabase
       .from('sessions')
-      .select('id, device_type, referrer, utm_source, page_views, first_seen')
+      .select('id, device_type, referrer, utm_source, first_seen', { count: 'exact' })
       .order('first_seen', { ascending: false });
 
     const totalSessionsList = allSessions || [];
-    const totalVisitors = totalSessionsList.length;
+    const totalVisitors = sessionCount ?? totalSessionsList.length;
 
     // 4. Device Breakdown (Strictly computed from actual sessions)
     let mobileCount = 0;
@@ -72,7 +74,7 @@ export async function GET() {
 
     totalSessionsList.forEach((s) => {
       const ref = `${s.referrer || ''} ${s.utm_source || ''}`.toLowerCase();
-      if (ref.includes('instagram') || ref.includes('ig') || ref.includes('stonecrops.in')) {
+      if (/instagram|\big\b/.test(ref)) {
         instagramCount++;
       } else if (ref.includes('whatsapp') || ref.includes('wa.me')) {
         whatsappCount++;
@@ -94,14 +96,24 @@ export async function GET() {
     // 6. Fetch Telemetry Events & Calculate Funnel
     const { data: events } = await supabase
       .from('analytics_events')
-      .select('id, session_id, event_type, event_data, created_at, page_path')
+      .select('id, session_id, event_type, metadata, created_at, page_path')
       .order('created_at', { ascending: false })
       .limit(100);
 
     const allEvents = events || [];
-    const sizeSelectCount = allEvents.filter((e) => e.event_type === 'size_selected' || e.event_type === 'size_guide_open').length;
-    const addToCartCount = allEvents.filter((e) => e.event_type === 'add_to_cart').length;
-    const checkoutStartsCount = allEvents.filter((e) => e.event_type === 'checkout_start').length;
+    // Count in the database: the list above is only the latest 100 events.
+    const countEvents = async (types: string[]) => {
+      const { count } = await supabase
+        .from('analytics_events')
+        .select('id', { count: 'exact', head: true })
+        .in('event_type', types);
+      return count ?? 0;
+    };
+    const [sizeSelectCount, addToCartCount, checkoutStartsCount] = await Promise.all([
+      countEvents(['size_select', 'size_guide_open']),
+      countEvents(['add_to_cart']),
+      countEvents(['checkout_start']),
+    ]);
 
     // Computed Funnel Stages (Pure actual numbers)
     const funnel = {
@@ -165,7 +177,7 @@ export async function GET() {
       eventType: e.event_type,
       pagePath: e.page_path,
       createdAt: e.created_at,
-      metadata: e.event_data,
+      metadata: e.metadata,
     }));
 
     return NextResponse.json({
@@ -192,38 +204,4 @@ export async function GET() {
         recentEvents,
       },
     });
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn('[Admin Metrics Fallback]', msg);
-    return NextResponse.json({
-      success: true,
-      metrics: {
-        totalRevenue: 0,
-        totalOrders: 0,
-        successfulPayments: 0,
-        pendingOrders: 0,
-        processingOrders: 0,
-        shippedOrders: 0,
-        averageOrderValue: 0,
-        totalVisitors: 0,
-        liveVisitors: 0,
-        conversionRate: 0,
-        addToCartCount: 0,
-        checkoutStartsCount: 0,
-        abandonmentRate: 0,
-        funnel: {
-          visitors: 0,
-          sizeExplored: 0,
-          cartAdded: 0,
-          checkoutStarted: 0,
-          paidOrders: 0,
-        },
-        devices: { mobile: 0, desktop: 0, tablet: 0 },
-        sources: { instagram: 0, direct: 0, whatsapp: 0, search: 0 },
-        stock: { S: 0, M: 0, L: 0 },
-        dailySales: [],
-        recentEvents: [],
-      },
-    });
-  }
-}
+});

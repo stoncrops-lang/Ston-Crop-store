@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* Leave room for the sticky header when jumping to a section */
+  html {
+    scroll-padding-top: 5rem;
+  }
+
   :root {
     --background: #FAF8F5;
     --foreground: #0E0E10;
@@ -54,4 +59,18 @@
   font-family: var(--font-manrope), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+
+/* A visible focus ring for keyboard users */
+:where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #722F37;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

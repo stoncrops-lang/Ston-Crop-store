@@ -5,110 +5,50 @@ import { CartProvider } from '../lib/cart-context';
 import { CartDrawer } from '../components/CartDrawer';
 import { CheckoutDrawer } from '../components/CheckoutDrawer';
 import { SizeGuideModal } from '../components/SizeGuideModal';
-import { MobileStickyPurchaseBar } from '../components/MobileStickyPurchaseBar';
-import { BRAND_NAME, PRODUCT_PRICE } from '@stoncrops/shared';
+import { SITE_URL } from '@stoncrops/shared';
 
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-});
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-manrope' });
 
-const manrope = Manrope({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-manrope',
-});
+const title = 'Oversized Embroidered Full-Sleeve T-Shirt | STONCROPS India';
+const description =
+  'Oversized full-sleeve T-shirt with floral embroidery on both sleeves. Off-White or Jet Black, sizes S to L. ₹1,199 with free shipping across India.';
 
 export const metadata: Metadata = {
-  title: `${BRAND_NAME} — Embroidered Edition`,
-  description:
-    'Full-sleeve oversized T-shirt cut from heavyweight off-white Loopnet. Detailed with bespoke burgundy floral embroidery on both sleeves and minimal chest typography. ₹1,199 with free shipping across India.',
-  keywords: [
-    'STONCROPS',
-    'Embroidered Edition',
-    'Streetwear India',
-    'Oversized T-shirt',
-    'Loopnet T-shirt',
-    'Floral Sleeve Embroidery',
-  ],
-  authors: [{ name: 'STONCROPS' }],
-  metadataBase: new URL('https://stoncrops.com'),
+  metadataBase: new URL(SITE_URL),
+  title: { default: title, template: '%s | STONCROPS' },
+  description,
+  applicationName: 'STONCROPS',
   openGraph: {
-    title: `${BRAND_NAME} — Embroidered Edition`,
-    description:
-      'Full-sleeve oversized T-shirt cut from off-white Loopnet with bespoke burgundy floral sleeve embroidery. ₹1,199.',
-    url: 'https://stoncrops.com',
-    siteName: BRAND_NAME,
+    title,
+    description,
+    url: '/',
+    siteName: 'STONCROPS',
     locale: 'en_IN',
     type: 'website',
-    images: [
-      {
-        url: '/images/product/front-editorial.svg',
-        width: 1000,
-        height: 1200,
-        alt: 'STONCROPS Embroidered Edition',
-      },
-    ],
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'STONCROPS embroidered T-shirt in Off-White and Jet Black' }],
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: `${BRAND_NAME} — Embroidered Edition`,
-    description:
-      'Full-sleeve oversized T-shirt cut from off-white Loopnet with bespoke burgundy floral sleeve embroidery.',
-    images: ['/images/product/front-editorial.svg'],
-  },
+  twitter: { card: 'summary_large_image', title, description, images: ['/og.jpg'] },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large' } },
+  // Google Search Console gives you this code; set it in Vercel to prove you own the site.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 5,
   themeColor: '#FAF8F5',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
-      <head>
-        {/* JSON-LD Schema for Google Rich Product Search Results */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
-              '@context': 'https://schema.org/',
-              '@type': 'Product',
-              name: 'STONCROPS — Embroidered Edition',
-              image: 'https://stoncrops.com/images/product/front-editorial.svg',
-              description:
-                'Full-sleeve oversized T-shirt in off-white Loopnet with bespoke burgundy floral sleeve embroidery.',
-              brand: {
-                '@type': 'Brand',
-                name: 'STONCROPS',
-              },
-              offers: {
-                '@type': 'Offer',
-                url: 'https://stoncrops.com',
-                priceCurrency: 'INR',
-                price: PRODUCT_PRICE,
-                availability: 'https://schema.org/InStock',
-                itemCondition: 'https://schema.org/NewCondition',
-              },
-            }),
-          }}
-        />
-      </head>
+    <html lang="en-IN" className="scroll-smooth" data-scroll-behavior="smooth">
       <body className={`${inter.variable} ${manrope.variable} font-sans bg-cream-50 text-obsidian-950 selection:bg-burgundy-700 selection:text-white min-h-screen overflow-x-hidden antialiased`}>
         <CartProvider>
           {children}
           <CartDrawer />
           <CheckoutDrawer />
           <SizeGuideModal />
-          <MobileStickyPurchaseBar />
         </CartProvider>
       </body>
     </html>

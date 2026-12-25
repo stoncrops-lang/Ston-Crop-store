@@ -1,32 +1,26 @@
-# STONCROPS Application Security Architecture
+# Security
 
-## 1. Threat Model & Defence-in-Depth
+## Who can reach what
+- **Database:** only our two servers, with the service_role key. Row Level Security is on for every table, there are no public policies, and the public roles have no rights. The browser never talks to Supabase.
+- **Admin API:** every endpoint is wrapped in `withAdmin` (`apps/admin/lib/session.ts`), which checks a signed, httpOnly, SameSite=Strict cookie (8 hours). New endpoints must use it too.
+- **Admin login:** one owner account from environment variables, an optional 6-digit authenticator code, and 8 attempts per 15 minutes. Login is off if a setting is missing, weak or one of the old leaked passwords.
 
-STONCROPS is designed anticipating high exposure from viral social campaigns, bots, and malicious scraping.
+## Payments
+- The price comes from the server, never from the browser.
+- An order is saved and its stock held **before** payment starts. If the database is down, checkout stops and nobody is charged.
+- An order is marked paid only with a valid Razorpay signature for **that** order, or a signed webhook with the exact amount. Doing it twice has no effect.
+- Production never accepts simulated payments.
 
-### 1.1 Row Level Security (RLS)
-- Every single table in the database has RLS enabled.
-- Unauthenticated public clients can only read active products, approved reviews, and public store settings.
-- Direct access to `customers`, `orders`, `payment_transactions`, and `audit_logs` is blocked for all anonymous requests.
-- Administrative operations require verified membership in `public.admin_users`.
+## Browser protection
+- Content-Security-Policy with `frame-ancestors 'none'` (clickjacking), HSTS, nosniff, and an Origin check on every request that changes data.
+- The policy allows inline scripts, because the store's pages are pre-built for speed. React escapes customer text, and the emails and JSON-LD are escaped separately.
 
-### 1.2 Payment Integrity
-- Never trust frontend callbacks: Payment success status is NEVER updated from the browser.
-- Razorpay HMAC-SHA256 signature verification executes on the server using `crypto.timingSafeEqual` to avoid timing side-channel attacks.
-- Razorpay Webhooks are validated with `RAZORPAY_WEBHOOK_SECRET` and checked for idempotency to reject replay attacks.
-- Amount and currency are double-checked against the database price record before capturing funds.
+## Abuse
+- Limits per visitor: 8 checkouts per 10 minutes, 3 reviews per hour.
+- Reviews are always held for approval. "Verified" needs a paid order number.
+- Uploads: JPEG, PNG or WebP by actual content, up to 4 MB, admin only.
+- CSV exports neutralise spreadsheet formulas.
 
-### 1.3 Authentication & Administration
-- Separate admin application hosted on an independent subdomain (`admin.stoncrops.com`).
-- Public registration is completely disabled.
-- Password recovery and MFA support through Supabase Auth.
-- All admin mutations create immutable records in `public.audit_logs`.
-
-### 1.4 Input Sanitization & Abuse Prevention
-- Strict Zod schema validation on all incoming HTTP payloads.
-- Indian mobile number and PIN code format verification.
-- Honeypot fields on review submissions to trap spam bots.
-- Content Security Policy (CSP), HSTS, X-Frame-Options, and X-Content-Type-Options headers.
-
-### 1.5 Media Upload Safety
-- Supabase storage policies strictly enforce MIME type (`image/jpeg`, `image/png`, `image/webp`) and maximum file size (5MB).
+## Upkeep
+- Monthly: `pnpm audit --prod`, then update packages if it reports anything.
+- If a key leaks, replace it at its source (Supabase, Razorpay, Resend) and in Vercel. Changing `ADMIN_SESSION_SECRET` signs everyone out.

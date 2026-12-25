@@ -1,12 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Star, CheckCircle, MessageSquare, Send, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Review } from '@stoncrops/types';
 
-export function CustomerReviews() {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
+export function CustomerReviews({ reviews }: { reviews: Review[] }) {
   const [formOpen, setFormOpen] = useState(false);
 
   // Form states
@@ -19,25 +17,6 @@ export function CustomerReviews() {
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchReviews();
-  }, []);
-
-  const fetchReviews = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch('/api/reviews');
-      if (res.ok) {
-        const data = await res.json();
-        setReviews(data.reviews || []);
-      }
-    } catch {
-      // Ignore network errors on initial render
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,10 +70,7 @@ export function CustomerReviews() {
     }
   };
 
-  const averageRating =
-    reviews.length > 0
-      ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
-      : '5.0';
+  const average = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
 
   return (
     <section id="reviews" className="py-16 md:py-24 bg-cream-100/60 border-t border-b border-cream-300">
@@ -110,24 +86,26 @@ export function CustomerReviews() {
               Customer Reviews
             </h2>
             <p className="text-xs text-obsidian-600 mt-1">
-              Verified reviews from customers who purchased the STONCROPS Embroidered Edition.
+              Reviews marked Verified are linked to a paid order.
             </p>
           </div>
 
           <div className="flex items-center gap-6">
-            <div className="text-right">
-              <div className="flex items-center gap-1.5 justify-end">
-                <span className="text-3xl font-black text-obsidian-950">{averageRating}</span>
-                <div className="flex text-amber-500">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-500" />
-                  ))}
+            {average !== null && (
+              <div className="text-right">
+                <div className="flex items-center gap-1.5 justify-end">
+                  <span className="text-3xl font-black text-obsidian-950">{average.toFixed(1)}</span>
+                  <div className="flex text-amber-500" aria-hidden>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star key={star} className={`w-4 h-4 ${star <= Math.round(average) ? 'fill-amber-500' : ''}`} />
+                    ))}
+                  </div>
                 </div>
+                <span className="text-xs text-obsidian-500 font-medium">
+                  {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}
+                </span>
               </div>
-              <span className="text-[11px] text-obsidian-500 tracking-wider uppercase font-semibold">
-                {reviews.length} Verified {reviews.length === 1 ? 'Review' : 'Reviews'}
-              </span>
-            </div>
+            )}
 
             <button
               onClick={() => {
@@ -201,6 +179,8 @@ export function CustomerReviews() {
                       <button
                         type="button"
                         key={star}
+                        aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
+                        aria-pressed={rating === star}
                         onClick={() => setRating(star)}
                         className={`p-2 border rounded transition-all ${
                           rating >= star
@@ -216,57 +196,61 @@ export function CustomerReviews() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
+                    <label htmlFor="rv-name" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
                       Your Full Name *
                     </label>
                     <input
+                      id="rv-name"
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Aryan Sharma"
-                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-xs"
+                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
+                    <label htmlFor="rv-order" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
                       Order ID (Optional for Verified Badge)
                     </label>
                     <input
+                      id="rv-order"
                       type="text"
                       value={orderNumber}
                       onChange={(e) => setOrderNumber(e.target.value)}
-                      placeholder="e.g. SC-1002"
-                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-xs"
+                      placeholder="e.g. SC-7KQ2M9XA"
+                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
+                  <label htmlFor="rv-title" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
                     Review Headline (Optional)
                   </label>
                   <input
+                      id="rv-title"
                     type="text"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Incredible Loopnet weight and embroidery precision"
-                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-xs"
+                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
+                  <label htmlFor="rv-comment" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
                     Your Detailed Review *
                   </label>
                   <textarea
+                      id="rv-comment"
                     required
                     rows={4}
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="Describe the fit, fabric feel, embroidery details, and overall wearing experience..."
-                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-xs leading-relaxed"
+                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm leading-relaxed"
                   />
                 </div>
 
@@ -294,18 +278,14 @@ export function CustomerReviews() {
 
         {/* Reviews List */}
         <div className="mt-12">
-          {loading ? (
-            <div className="py-12 text-center text-xs text-obsidian-500 animate-pulse">
-              Loading authentic verified reviews...
-            </div>
-          ) : reviews.length === 0 ? (
+          {reviews.length === 0 ? (
             <div className="bg-white border border-cream-300 p-8 text-center max-w-lg mx-auto space-y-3">
               <ShieldCheck className="w-8 h-8 text-burgundy-700 mx-auto" />
               <h3 className="text-base font-bold text-obsidian-950">
                 Be the First to Review the Embroidered Edition
               </h3>
               <p className="text-xs text-obsidian-600 leading-relaxed">
-                We maintain an authentic review policy without fabricated feedback or fake social proof. Have you received your garment? Share your candid thoughts with the community.
+                Already received yours? Tell other shoppers how it fits and feels.
               </p>
               <button
                 onClick={() => setFormOpen(true)}

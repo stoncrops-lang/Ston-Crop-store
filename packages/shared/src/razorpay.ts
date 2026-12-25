@@ -68,6 +68,7 @@ export function verifyRazorpaySignature(
   razorpayPaymentId: string,
   razorpaySignature: string
 ): boolean {
+  if (typeof razorpaySignature !== 'string') return false;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
   if (!keySecret) {
     throw new Error('RAZORPAY_KEY_SECRET is not configured on the server');

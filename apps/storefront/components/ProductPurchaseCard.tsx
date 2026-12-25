@@ -3,21 +3,17 @@
 import React, { useState } from 'react';
 import { Ruler, ShoppingBag, Zap, CheckCircle2, ShieldCheck, Truck } from 'lucide-react';
 import { useCart } from '../lib/cart-context';
-import { GarmentSize } from '@stoncrops/types';
-import { PRODUCT_PRICE, FREE_SHIPPING_TEXT, BRAND_NAME } from '@stoncrops/shared';
+import { GarmentColor } from '@stoncrops/types';
+import type { StockMap } from '../lib/catalog';
+import { PRODUCT_COLORS, PRODUCT_PRICE, FREE_SHIPPING_TEXT, BRAND_NAME } from '@stoncrops/shared';
 import { trackEvent } from '../lib/analytics';
 
-// Real-time stock counts (hydrated from Supabase API / default seed)
-const STOCK_STATUS: Record<GarmentSize, { available: number; status: 'in_stock' | 'low_stock' | 'sold_out' }> = {
-  S: { available: 25, status: 'in_stock' },
-  M: { available: 40, status: 'in_stock' },
-  L: { available: 20, status: 'in_stock' },
-};
-
-export function ProductPurchaseCard() {
+export function ProductPurchaseCard({ stock }: { stock: StockMap | null }) {
   const {
     selectedSize,
     setSelectedSize,
+    selectedColor,
+    setSelectedColor,
     openSizeGuide,
     addToCart,
     buyNow,
@@ -25,33 +21,32 @@ export function ProductPurchaseCard() {
 
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [pincodeQuery, setPincodeQuery] = useState('');
-  const [pincodeResult, setPincodeResult] = useState<string | null>(null);
+  const [pincodeResult, setPincodeResult] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const currentStock = STOCK_STATUS[selectedSize];
-  const isSoldOut = currentStock.available <= 0;
+  const isSoldOut = stock?.[selectedSize] === 'sold_out';
 
   const handleAddToCart = () => {
     if (isSoldOut) return;
-    addToCart(selectedSize, 1);
-    trackEvent('add_to_cart', { size: selectedSize, price: PRODUCT_PRICE });
+    addToCart();
+    trackEvent('add_to_cart', { size: selectedSize, color: selectedColor, price: PRODUCT_PRICE });
     setAddedAnimation(true);
     setTimeout(() => setAddedAnimation(false), 1500);
   };
 
   const handleBuyNow = () => {
     if (isSoldOut) return;
-    trackEvent('buy_now_click', { size: selectedSize, price: PRODUCT_PRICE });
-    buyNow(selectedSize, 1);
+    trackEvent('buy_now_click', { size: selectedSize, color: selectedColor, price: PRODUCT_PRICE });
+    buyNow();
   };
 
   const checkPincode = (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^[1-9][0-9]{5}$/.test(pincodeQuery.trim())) {
-      setPincodeResult('Please enter a valid 6-digit Indian PIN code');
+      setPincodeResult({ ok: false, text: 'Please enter a valid 6-digit Indian PIN code.' });
       return;
     }
-    // All serviceable across India
-    setPincodeResult('Standard Express Delivery: 3-5 business days. Free shipping included.');
+    // We ship everywhere in India; times match the shipping policy.
+    setPincodeResult({ ok: true, text: 'Free delivery. Usually 2 to 4 business days in metro cities, 3 to 6 elsewhere.' });
   };
 
   return (
@@ -66,14 +61,11 @@ export function ProductPurchaseCard() {
             LIMITED EDITION
           </span>
         </div>
-        <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-obsidian-950 mt-1">
-          Embroidered Edition
-        </h2>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-obsidian-950 mt-1">
+          Embroidered Oversized Full-Sleeve T-Shirt
+        </h1>
         <p className="text-xs text-obsidian-600 mt-0.5 leading-normal">
-          Full-sleeve oversized T-shirt • Loopnet fabric • Floral sleeve embroidery
-        </p>
-        <p className="text-[11px] text-obsidian-500 mt-1">
-          Available in: <span className="font-semibold text-obsidian-700">Off-White</span> &amp; <span className="font-semibold text-obsidian-700">Black</span>
+          Embroidered Edition • Loopnet fabric • Floral embroidery on both sleeves
         </p>
       </div>
 
@@ -100,12 +92,38 @@ export function ProductPurchaseCard() {
         </div>
       </div>
 
+      {/* Colour Selector */}
+      <div className="space-y-3">
+        <p className="text-xs font-bold text-obsidian-900">
+          Colour: <span className="font-medium text-obsidian-600">{PRODUCT_COLORS[selectedColor].label}</span>
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {(Object.keys(PRODUCT_COLORS) as GarmentColor[]).map((color) => (
+            <button
+              type="button"
+              key={color}
+              onClick={() => setSelectedColor(color)}
+              aria-pressed={selectedColor === color}
+              className={`flex items-center justify-center gap-2 min-h-[44px] px-3 border text-sm font-semibold transition-all ${
+                selectedColor === color
+                  ? 'border-obsidian-950 ring-1 ring-obsidian-950 bg-white text-obsidian-950'
+                  : 'border-cream-300 bg-white text-obsidian-700 hover:border-obsidian-700'
+              }`}
+            >
+              <span
+                className={`w-4 h-4 rounded-full border ${color === 'white' ? 'bg-cream-100 border-cream-400' : 'bg-obsidian-950 border-obsidian-600'}`}
+                aria-hidden
+              />
+              {PRODUCT_COLORS[color].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Size Selector */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-obsidian-900">
-            Select Garment Size
-          </label>
+          <p className="text-xs font-bold text-obsidian-900">Size</p>
           <button
             onClick={() => {
               trackEvent('size_guide_open');
@@ -121,12 +139,14 @@ export function ProductPurchaseCard() {
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {(['S', 'M', 'L'] as const).map((sz) => {
             const isSelected = selectedSize === sz;
-            const stock = STOCK_STATUS[sz];
-            const szSoldOut = stock.available <= 0;
+            const szSoldOut = stock?.[sz] === 'sold_out';
+            const label = szSoldOut ? 'Sold out' : stock?.[sz] === 'low_stock' ? 'Few left' : 'Available';
 
             return (
               <button
+                type="button"
                 key={sz}
+                aria-pressed={isSelected}
                 disabled={szSoldOut}
                 onClick={() => {
                   setSelectedSize(sz);
@@ -144,7 +164,7 @@ export function ProductPurchaseCard() {
                   className={`text-[9px] sm:text-[10px] tracking-wider uppercase block mt-0.5 ${isSelected ? 'text-cream-300' : szSoldOut ? 'text-red-500' : 'text-obsidian-500'
                     }`}
                 >
-                  {szSoldOut ? 'Sold Out' : 'Available'}
+                  {label}
                 </span>
               </button>
             );
@@ -156,22 +176,20 @@ export function ProductPurchaseCard() {
           <span>
             Fit: Relaxed oversized silhouette. Order regular size.
           </span>
-          <span className="font-medium text-emerald-700 flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Stock Verified
-          </span>
         </div>
       </div>
 
       {/* Action Buttons */}
       <div className="space-y-2.5 sm:space-y-3 pt-1">
         <button
+          id="buy-now"
+          type="button"
           onClick={handleBuyNow}
           disabled={isSoldOut}
           className="w-full py-3.5 sm:py-4 bg-obsidian-950 text-white hover:bg-burgundy-800 active:bg-burgundy-900 transition-colors duration-200 text-xs uppercase tracking-[0.22em] font-extrabold flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed group touch-manipulation"
         >
           <Zap className="w-4 h-4 fill-white transition-transform group-hover:scale-110" />
-          <span>{isSoldOut ? 'SOLD OUT' : 'BUY NOW — ₹1,199'}</span>
+          <span>{isSoldOut ? 'SOLD OUT' : `BUY NOW — ₹${PRODUCT_PRICE.toLocaleString('en-IN')}`}</span>
         </button>
 
         <button
@@ -187,12 +205,15 @@ export function ProductPurchaseCard() {
       {/* Pincode Availability Checker */}
       <div className="border-t border-cream-200 pt-3.5 sm:pt-4">
         <form onSubmit={checkPincode} className="space-y-2">
-          <label className="text-[10px] sm:text-[11px] uppercase font-bold tracking-wider text-obsidian-800 block">
-            Check Delivery to Your PIN Code
+          <label htmlFor="pin-check" className="text-xs font-bold text-obsidian-800 block">
+            Delivery time for your PIN code
           </label>
           <div className="flex gap-2">
             <input
+              id="pin-check"
               type="text"
+              inputMode="numeric"
+              autoComplete="postal-code"
               maxLength={6}
               value={pincodeQuery}
               onChange={(e) => {
@@ -200,18 +221,23 @@ export function ProductPurchaseCard() {
                 setPincodeResult(null);
               }}
               placeholder="e.g. 560001, 110001"
-              className="w-full px-3 py-2 border border-cream-300 text-xs text-obsidian-950 placeholder:text-obsidian-400 focus:outline-none focus:ring-1 focus:ring-obsidian-950 rounded-none"
+              className="w-full px-3 py-2 border border-cream-300 text-base sm:text-sm text-obsidian-950 placeholder:text-obsidian-400 focus:outline-none focus:ring-1 focus:ring-obsidian-950 rounded-none"
             />
             <button
               type="submit"
               className="px-4 py-2 bg-obsidian-800 text-white text-xs uppercase font-bold tracking-wider hover:bg-obsidian-950 transition-colors shrink-0"
             >
-              Verify
+              Check
             </button>
           </div>
           {pincodeResult && (
-            <p className="text-[11px] sm:text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 mt-2">
-              {pincodeResult}
+            <p
+              role="status"
+              className={`text-xs font-medium border p-2 mt-2 ${
+                pincodeResult.ok ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-red-700 bg-red-50 border-red-200'
+              }`}
+            >
+              {pincodeResult.text}
             </p>
           )}
         </form>

@@ -1,8 +1,11 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { GarmentSize, CartItem, CheckoutFormData } from '@stoncrops/types';
-import { PRODUCT_NAME, PRODUCT_PRICE } from '@stoncrops/shared';
+import { CartItem, GarmentColor, GarmentSize } from '@stoncrops/types';
+import { colorEnumSchema, sizeEnumSchema } from '@stoncrops/shared';
+
+const CART_KEY = 'stoncrops_cart';
+const MAX_QUANTITY = 5;
 
 interface CartContextType {
   cart: CartItem | null;
@@ -10,23 +13,36 @@ interface CartContextType {
   isCheckoutOpen: boolean;
   isSizeGuideOpen: boolean;
   selectedSize: GarmentSize;
+  selectedColor: GarmentColor;
   setSelectedSize: (size: GarmentSize) => void;
+  setSelectedColor: (color: GarmentColor) => void;
   openCart: () => void;
   closeCart: () => void;
   openCheckout: () => void;
   closeCheckout: () => void;
   openSizeGuide: () => void;
   closeSizeGuide: () => void;
-  addToCart: (size: GarmentSize, quantity?: number) => void;
-  buyNow: (size: GarmentSize, quantity?: number) => void;
+  addToCart: () => void;
+  buyNow: () => void;
   updateQuantity: (quantity: number) => void;
-  removeFromCart: () => void;
   clearCart: () => void;
-  checkoutData: CheckoutFormData | null;
-  setCheckoutData: (data: CheckoutFormData) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+
+/** Saved carts can be old or edited by hand, so only accept known values. */
+function readSavedCart(): CartItem | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_KEY) || 'null');
+    const size = sizeEnumSchema.safeParse(saved?.size);
+    const color = colorEnumSchema.safeParse(saved?.color);
+    const quantity = Number(saved?.quantity);
+    if (!size.success || !color.success || !Number.isInteger(quantity) || quantity < 1) return null;
+    return { size: size.data, color: color.data, quantity: Math.min(MAX_QUANTITY, quantity) };
+  } catch {
+    return null;
+  }
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem | null>(null);
@@ -34,95 +50,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
-  const [checkoutData, setCheckoutData] = useState<CheckoutFormData | null>(null);
+  const [selectedColor, setSelectedColor] = useState<GarmentColor>('white');
 
-  // Restore cart and saved address from localStorage safely on mount
   useEffect(() => {
+    setCart(readSavedCart());
     try {
-      const savedCart = localStorage.getItem('stoncrops_cart');
-      if (savedCart) {
-        setCart(JSON.parse(savedCart));
-      }
-      const savedCheckout = localStorage.getItem('stoncrops_checkout_pref');
-      if (savedCheckout) {
-        setCheckoutData(JSON.parse(savedCheckout));
-      }
-    } catch {
-      // Ignore storage errors
-    }
+      // Older versions stored the customer's name, phone and address here.
+      localStorage.removeItem('stoncrops_checkout_pref');
+    } catch {}
   }, []);
 
-  const saveCart = (newCart: CartItem | null) => {
-    setCart(newCart);
+  const saveCart = (next: CartItem | null) => {
+    setCart(next);
     try {
-      if (newCart) {
-        localStorage.setItem('stoncrops_cart', JSON.stringify(newCart));
-      } else {
-        localStorage.removeItem('stoncrops_cart');
-      }
-    } catch {
-      // Ignore storage errors
-    }
+      if (next) localStorage.setItem(CART_KEY, JSON.stringify(next));
+      else localStorage.removeItem(CART_KEY);
+    } catch {}
   };
 
-  const addToCart = (size: GarmentSize, quantity: number = 1) => {
-    const item: CartItem = {
-      productId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-      variantId:
-        size === 'S'
-          ? '11111111-1111-4111-8111-111111111111'
-          : size === 'M'
-          ? '22222222-2222-4222-8222-222222222222'
-          : '33333333-3333-4333-8333-333333333333',
-      name: PRODUCT_NAME,
-      subtitle: 'Embroidered Edition',
-      size,
-      price: PRODUCT_PRICE,
-      quantity,
-      imageUrl: '/images/product/front-editorial.svg',
-    };
-    saveCart(item);
-    setIsCartOpen(true);
-  };
-
-  const buyNow = (size: GarmentSize, quantity: number = 1) => {
-    const item: CartItem = {
-      productId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
-      variantId:
-        size === 'S'
-          ? '11111111-1111-4111-8111-111111111111'
-          : size === 'M'
-          ? '22222222-2222-4222-8222-222222222222'
-          : '33333333-3333-4333-8333-333333333333',
-      name: PRODUCT_NAME,
-      subtitle: 'Embroidered Edition',
-      size,
-      price: PRODUCT_PRICE,
-      quantity,
-      imageUrl: '/images/product/front-editorial.svg',
-    };
-    saveCart(item);
-    setIsCartOpen(false);
-    setIsCheckoutOpen(true);
-  };
-
-  const updateQuantity = (quantity: number) => {
-    if (!cart) return;
-    if (quantity <= 0) {
-      removeFromCart();
-      return;
-    }
-    const updated = { ...cart, quantity: Math.min(5, quantity) };
-    saveCart(updated);
-  };
-
-  const removeFromCart = () => {
-    saveCart(null);
-  };
-
-  const clearCart = () => {
-    saveCart(null);
-  };
+  const selection = (): CartItem => ({ size: selectedSize, color: selectedColor, quantity: 1 });
 
   return (
     <CartContext.Provider
@@ -132,25 +78,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         isCheckoutOpen,
         isSizeGuideOpen,
         selectedSize,
+        selectedColor,
         setSelectedSize,
+        setSelectedColor,
         openCart: () => setIsCartOpen(true),
         closeCart: () => setIsCartOpen(false),
         openCheckout: () => setIsCheckoutOpen(true),
         closeCheckout: () => setIsCheckoutOpen(false),
         openSizeGuide: () => setIsSizeGuideOpen(true),
         closeSizeGuide: () => setIsSizeGuideOpen(false),
-        addToCart,
-        buyNow,
-        updateQuantity,
-        removeFromCart,
-        clearCart,
-        checkoutData,
-        setCheckoutData: (data) => {
-          setCheckoutData(data);
-          try {
-            localStorage.setItem('stoncrops_checkout_pref', JSON.stringify(data));
-          } catch {}
+        addToCart: () => {
+          saveCart(selection());
+          setIsCartOpen(true);
         },
+        buyNow: () => {
+          saveCart(selection());
+          setIsCartOpen(false);
+          setIsCheckoutOpen(true);
+        },
+        updateQuantity: (quantity) => {
+          if (cart) saveCart(quantity <= 0 ? null : { ...cart, quantity: Math.min(MAX_QUANTITY, quantity) });
+        },
+        clearCart: () => saveCart(null),
       }}
     >
       {children}
@@ -160,8 +109,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
 export function useCart() {
   const context = useContext(CartContext);
-  if (!context) {
-    throw new Error('useCart must be used within a CartProvider');
-  }
+  if (!context) throw new Error('useCart must be used within a CartProvider');
   return context;
 }
