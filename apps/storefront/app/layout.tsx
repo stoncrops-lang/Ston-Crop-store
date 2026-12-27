@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Manrope } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import './globals.css';
 import { CartProvider } from '../lib/cart-context';
 import { CartDrawer } from '../components/CartDrawer';
-import { CheckoutDrawer } from '../components/CheckoutDrawer';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { SITE_URL } from '@stoncrops/shared';
 
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
-const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-manrope' });
+const archivo = Archivo({ subsets: ['latin'], display: 'swap', axes: ['wdth'], variable: '--font-archivo' });
 
 const title = 'Oversized Embroidered Full-Sleeve T-Shirt | STONCROPS India';
 const description =
@@ -37,17 +35,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#FAF8F5',
+  themeColor: '#3F7CB8',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" className="scroll-smooth" data-scroll-behavior="smooth">
-      <body className={`${inter.variable} ${manrope.variable} font-sans bg-cream-50 text-obsidian-950 selection:bg-burgundy-700 selection:text-white min-h-screen overflow-x-hidden antialiased`}>
+      <body className={`${archivo.variable} font-sans bg-cream-50 text-obsidian-950 selection:bg-burgundy-700 selection:text-white min-h-screen antialiased`}>
         <CartProvider>
           {children}
           <CartDrawer />
-          <CheckoutDrawer />
           <SizeGuideModal />
         </CartProvider>
       </body>

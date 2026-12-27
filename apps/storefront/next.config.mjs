@@ -21,6 +21,16 @@ const csp = [
 const nextConfig = {
   transpilePackages: ['@stoncrops/shared', '@stoncrops/types'],
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.stoncrops.com' }],
+        destination: 'https://stoncrops.com/:path*',
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
@@ -36,6 +46,8 @@ const nextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         ],
       },
+      // the film is large: returning visitors keep it for a day and get news in the background
+      ...['/film/:file*', '/velvet/:file*', '/chain/:file*'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] })),
     ];
   },
 };

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isIP } from 'net';
 import { getSupabaseServiceClient } from './supabase';
 
 export function escapeHtml(value: unknown): string {
@@ -79,11 +80,14 @@ export function verifyTotp(secret: string, code: string, now = Date.now()): bool
 // Request helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Visitor address for rate limits. Vercel and Railway both set X-Real-IP at their edge.
+ * If a visitor's own copy ever gets through as well, the host's value is the last one.
+ */
 export function getClientIp(headers: Headers): string {
-  // Vercel overwrites these headers at its edge, so visitors cannot spoof them there.
-  return (
-    headers.get('x-real-ip') || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
-  );
+  const value = headers.get('x-real-ip') || headers.get('x-forwarded-for') || '';
+  const ip = value.split(',').pop()!.trim();
+  return isIP(ip) ? ip : 'unknown';
 }
 
 /** CSRF check: a browser always sends Origin on cross-site POST/PATCH/DELETE. */

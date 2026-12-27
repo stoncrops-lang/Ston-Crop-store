@@ -2,6 +2,7 @@
   "name": "stoncrops-monorepo",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@10.18.2",
   "description": "STONCROPS — Premium Single-Product Fashion E-commerce Platform",
   "scripts": {
     "dev:store": "pnpm --filter @stoncrops/storefront dev",

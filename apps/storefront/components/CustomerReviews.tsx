@@ -1,8 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Star, CheckCircle, MessageSquare, Send, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { Review } from '@stoncrops/types';
+
+function Stars({ n, className = 'w-5 h-5' }: { n: number; className?: string }) {
+  return (
+    <span className="inline-flex gap-0.5 text-burgundy-700" role="img" aria-label={`${n} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={`${className} ${i <= Math.round(n) ? 'fill-current' : ''}`} aria-hidden />)}
+    </span>
+  );
+}
 
 export function CustomerReviews({ reviews }: { reviews: Review[] }) {
   const [formOpen, setFormOpen] = useState(false);
@@ -28,12 +36,12 @@ export function CustomerReviews({ reviews }: { reviews: Review[] }) {
     }
 
     if (!name.trim() || !comment.trim()) {
-      setSubmitError('Please provide your name and review feedback.');
+      setSubmitError('Please add your name and your review.');
       return;
     }
 
     if (comment.trim().length < 10) {
-      setSubmitError('Review comment must be at least 10 characters.');
+      setSubmitError('Please write at least 10 characters.');
       return;
     }
 
@@ -72,276 +80,61 @@ export function CustomerReviews({ reviews }: { reviews: Review[] }) {
 
   const average = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
 
+  const label = 'block mb-1.5 text-[15px] font-semibold';
+  const toggle = () => { setFormOpen(!formOpen); setSubmitSuccess(false); };
+
   return (
-    <section id="reviews" className="py-16 md:py-24 bg-cream-100/60 border-t border-b border-cream-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between border-b border-cream-300 pb-8 gap-6">
+    <section id="reviews" className="bg-cream-50">
+      <div className="px-5 sm:px-10 lg:px-14 py-16 lg:py-24">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <span className="text-[10px] uppercase font-extrabold tracking-[0.25em] text-burgundy-700 block mb-1">
-              COMMUNITY FEEDBACK
-            </span>
-            <h2 className="text-3xl font-extrabold tracking-tight text-obsidian-950">
-              Customer Reviews
-            </h2>
-            <p className="text-xs text-obsidian-600 mt-1">
-              Reviews marked Verified are linked to a paid order.
+            <h2 className="display text-[clamp(2rem,4.4vw,4rem)]">{reviews.length ? 'What buyers say' : 'Got yours? Tell us'}</h2>
+            <p className="mt-4 text-lg text-obsidian-700 max-w-[46ch]">
+              {average !== null
+                ? <><Stars n={average} /> <strong className="ml-1 align-text-bottom tnum">{average.toFixed(1)}</strong> <span className="align-text-bottom">from {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}</span></>
+                : 'There are no reviews yet. If you have worn it, tell other shoppers how it fits and feels.'}
             </p>
           </div>
-
-          <div className="flex items-center gap-6">
-            {average !== null && (
-              <div className="text-right">
-                <div className="flex items-center gap-1.5 justify-end">
-                  <span className="text-3xl font-black text-obsidian-950">{average.toFixed(1)}</span>
-                  <div className="flex text-amber-500" aria-hidden>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star key={star} className={`w-4 h-4 ${star <= Math.round(average) ? 'fill-amber-500' : ''}`} />
-                    ))}
-                  </div>
-                </div>
-                <span className="text-xs text-obsidian-500 font-medium">
-                  {reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}
-                </span>
-              </div>
-            )}
-
-            <button
-              onClick={() => {
-                setFormOpen(!formOpen);
-                setSubmitSuccess(false);
-              }}
-              className="px-5 py-3 bg-obsidian-950 text-white text-xs uppercase tracking-[0.2em] font-bold hover:bg-burgundy-800 transition-colors shrink-0"
-            >
-              {formOpen ? 'Cancel' : 'Write a Review'}
-            </button>
-          </div>
+          <button type="button" onClick={toggle} aria-expanded={formOpen} className="h-14 px-8 border-2 border-obsidian-950 text-lg font-bold hover:bg-obsidian-950 hover:text-white transition-colors">{formOpen ? 'Close' : 'Write a review'}</button>
         </div>
 
-        {/* Review Submission Form Modal / Drawer */}
-        {formOpen && (
-          <div className="mt-8 bg-white border border-cream-300 p-6 sm:p-8 rounded-none shadow-sm max-w-2xl mx-auto animate-fade-in">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-cream-200">
-              <h3 className="text-lg font-bold text-obsidian-950 flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-burgundy-700" />
-                Submit Your Review
-              </h3>
-              <span className="text-[11px] text-obsidian-500 font-medium">
-                Reviews are moderated prior to publication
-              </span>
-            </div>
-
-            {submitSuccess ? (
-              <div className="bg-emerald-50 border border-emerald-200 p-6 text-center space-y-2">
-                <CheckCircle className="w-8 h-8 text-emerald-600 mx-auto" />
-                <h4 className="text-base font-bold text-emerald-950">Thank you for your feedback!</h4>
-                <p className="text-xs text-emerald-800">
-                  Your review has been submitted and will appear on this page once verified by our team.
-                </p>
-                <button
-                  onClick={() => {
-                    setFormOpen(false);
-                    setSubmitSuccess(false);
-                  }}
-                  className="mt-4 px-4 py-2 bg-emerald-800 text-white text-xs uppercase font-bold tracking-wider"
-                >
-                  Close Form
-                </button>
+        {formOpen && (submitSuccess ? (
+          <p role="status" className="mt-10 bg-white p-8 text-xl font-semibold">Thank you. We read each review before it goes on the site, so yours will show up soon.</p>
+        ) : (
+          <form onSubmit={handleSubmitReview} className="mt-10 bg-white p-5 sm:p-8 grid sm:grid-cols-2 gap-x-4 gap-y-5 max-w-3xl">
+            {/* Hidden from people; only bots fill it in */}
+            <input type="text" name="website_url" value={botTrap} onChange={(e) => setBotTrap(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" />
+            <div className="sm:col-span-2" role="group" aria-label="Your rating">
+              <p className={label}>Your rating</p>
+              <div className="flex -ml-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button type="button" key={star} aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`} aria-pressed={rating === star} onClick={() => setRating(star)} className="w-12 h-12 flex items-center justify-center text-burgundy-700">
+                    <Star className={`w-7 h-7 ${rating >= star ? 'fill-current' : ''}`} />
+                  </button>
+                ))}
               </div>
-            ) : (
-              <form onSubmit={handleSubmitReview} className="space-y-4 text-xs">
-                {submitError && (
-                  <div className="bg-red-50 border border-red-200 p-3 text-red-700 flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{submitError}</span>
-                  </div>
-                )}
+            </div>
+            <div><label htmlFor="rv-name" className={label}>Your name</label><input id="rv-name" required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="field" /></div>
+            <div><label htmlFor="rv-order" className={label}>Order number (optional)</label><input id="rv-order" value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="SC-" className="field" /></div>
+            <div className="sm:col-span-2"><label htmlFor="rv-title" className={label}>Headline (optional)</label><input id="rv-title" value={title} onChange={(e) => setTitle(e.target.value)} className="field" /></div>
+            <div className="sm:col-span-2"><label htmlFor="rv-comment" className={label}>Your review</label><textarea id="rv-comment" required rows={4} value={comment} onChange={(e) => setComment(e.target.value)} className="field !h-auto py-3 leading-relaxed" /></div>
+            {submitError && <p role="alert" className="sm:col-span-2 text-base font-medium text-burgundy-700">{submitError}</p>}
+            <button type="submit" disabled={submitting} className="h-14 bg-obsidian-950 text-white text-lg font-bold hover:bg-burgundy-700 transition-colors disabled:opacity-50">{submitting ? 'Sending' : 'Send review'}</button>
+          </form>
+        ))}
 
-                {/* Honeypot field for bot trapping */}
-                <input
-                  type="text"
-                  name="website_url"
-                  value={botTrap}
-                  onChange={(e) => setBotTrap(e.target.value)}
-                  className="hidden"
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
-
-                {/* Rating selection */}
-                <div>
-                  <label className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
-                    Rating (1 to 5 Stars) *
-                  </label>
-                  <div className="flex gap-2">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        type="button"
-                        key={star}
-                        aria-label={`${star} ${star === 1 ? 'star' : 'stars'}`}
-                        aria-pressed={rating === star}
-                        onClick={() => setRating(star)}
-                        className={`p-2 border rounded transition-all ${
-                          rating >= star
-                            ? 'border-amber-400 bg-amber-50 text-amber-500'
-                            : 'border-cream-300 text-cream-400'
-                        }`}
-                      >
-                        <Star className="w-5 h-5 fill-current" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="rv-name" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
-                      Your Full Name *
-                    </label>
-                    <input
-                      id="rv-name"
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Aryan Sharma"
-                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="rv-order" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
-                      Order ID (Optional for Verified Badge)
-                    </label>
-                    <input
-                      id="rv-order"
-                      type="text"
-                      value={orderNumber}
-                      onChange={(e) => setOrderNumber(e.target.value)}
-                      placeholder="e.g. SC-7KQ2M9XA"
-                      className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="rv-title" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
-                    Review Headline (Optional)
-                  </label>
-                  <input
-                      id="rv-title"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Incredible Loopnet weight and embroidery precision"
-                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="rv-comment" className="block text-[11px] uppercase font-bold text-obsidian-800 mb-1">
-                    Your Detailed Review *
-                  </label>
-                  <textarea
-                      id="rv-comment"
-                    required
-                    rows={4}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="Describe the fit, fabric feel, embroidery details, and overall wearing experience..."
-                    className="w-full p-2.5 border border-cream-300 focus:outline-none focus:ring-1 focus:ring-obsidian-950 text-base sm:text-sm leading-relaxed"
-                  />
-                </div>
-
-                <div className="pt-2 flex justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setFormOpen(false)}
-                    className="px-4 py-2 border border-cream-300 text-obsidian-700 hover:bg-cream-100 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-6 py-2 bg-obsidian-950 text-white hover:bg-burgundy-800 text-xs uppercase tracking-wider font-bold transition-colors flex items-center gap-2 disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{submitting ? 'Submitting...' : 'Submit Review'}</span>
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
+        {reviews.length > 0 && (
+          <ul className="mt-12 grid md:grid-cols-2 lg:grid-cols-3 gap-x-10">
+            {reviews.map((rev) => (
+              <li key={rev.id} className="py-7 border-t border-cream-300">
+                <Stars n={rev.rating} className="w-4 h-4" />
+                {rev.title && <h3 className="mt-3 text-lg font-bold">{rev.title}</h3>}
+                <p className="mt-2 text-base leading-relaxed text-obsidian-700">{rev.comment}</p>
+                <p className="mt-4 text-[15px]"><strong>{rev.customerName}</strong>, {new Date(rev.createdAt).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}{rev.isVerifiedPurchase && <span className="block text-obsidian-600">Verified purchase</span>}</p>
+              </li>
+            ))}
+          </ul>
         )}
-
-        {/* Reviews List */}
-        <div className="mt-12">
-          {reviews.length === 0 ? (
-            <div className="bg-white border border-cream-300 p-8 text-center max-w-lg mx-auto space-y-3">
-              <ShieldCheck className="w-8 h-8 text-burgundy-700 mx-auto" />
-              <h3 className="text-base font-bold text-obsidian-950">
-                Be the First to Review the Embroidered Edition
-              </h3>
-              <p className="text-xs text-obsidian-600 leading-relaxed">
-                Already received yours? Tell other shoppers how it fits and feels.
-              </p>
-              <button
-                onClick={() => setFormOpen(true)}
-                className="mt-2 inline-block px-5 py-2.5 bg-obsidian-950 text-white text-xs uppercase tracking-wider font-bold hover:bg-burgundy-800 transition-colors"
-              >
-                Submit the First Review
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {reviews.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="bg-white border border-cream-300 p-6 rounded-none shadow-xs flex flex-col justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex text-amber-500">
-                        {[...Array(rev.rating)].map((_, i) => (
-                          <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
-                        ))}
-                      </div>
-                      {rev.isVerifiedPurchase && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                          <CheckCircle className="w-3 h-3" />
-                          Verified
-                        </span>
-                      )}
-                    </div>
-
-                    {rev.title && (
-                      <h4 className="text-sm font-bold text-obsidian-950 pt-1">
-                        {rev.title}
-                      </h4>
-                    )}
-
-                    <p className="text-xs text-obsidian-700 leading-relaxed font-normal">
-                      &ldquo;{rev.comment}&rdquo;
-                    </p>
-                  </div>
-
-                  <div className="border-t border-cream-200 pt-3 mt-4 flex items-center justify-between text-[11px] text-obsidian-500">
-                    <span className="font-semibold text-obsidian-900">{rev.customerName}</span>
-                    <span>
-                      {new Date(rev.createdAt).toLocaleDateString('en-IN', {
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
       </div>
     </section>
   );

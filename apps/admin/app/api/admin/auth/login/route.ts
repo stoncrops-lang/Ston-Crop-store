@@ -33,6 +33,11 @@ export async function POST(req: NextRequest) {
 
     if (config.totpSecret) {
       if (!mfaCode) return fail('Enter the 6-digit code from your authenticator app', 401, { requireMfa: true });
+      // One limit for everyone: changing IP address must not buy more guesses at the code.
+      // Only someone who already has the password gets here, so strangers cannot lock you out.
+      if (!(await rateLimit('admin-login-code', 'all', 8, 900))) {
+        return fail('Too many attempts. Please wait 15 minutes.', 429);
+      }
       if (!verifyTotp(config.totpSecret, mfaCode)) return fail('Incorrect code', 401, { requireMfa: true });
     }
 

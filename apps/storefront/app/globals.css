@@ -5,25 +5,25 @@
 @layer base {
   /* Leave room for the sticky header when jumping to a section */
   html {
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 4rem;
   }
 
   :root {
-    --background: #FAF8F5;
-    --foreground: #0E0E10;
+    --background: #F6F6F4;
+    --foreground: #121214;
   }
 
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Manrope', 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-archivo), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   ::selection {
-    background-color: #722F37;
+    background-color: #A81C24;
     color: #FFFFFF;
   }
 }
@@ -35,35 +35,36 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F3EFEA;
+  background: #EEEEEB;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D6CDBF;
+  background: #A9A7A1;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #722F37;
+  background: #A81C24;
 }
 
-/* Premium typographic utility */
-.wordmark {
-  font-family: var(--font-manrope), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+/* Headlines and the name: the wide cut of Archivo, like print on a carton */
+.display, .wordmark {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-stretch: 125%;
   font-weight: 800;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
 }
+.display { letter-spacing: -0.025em; line-height: 1; text-wrap: balance; }
+.wordmark { letter-spacing: 0; line-height: 1; }
+.tnum { font-variant-numeric: tabular-nums; }
 
-.sub-wordmark {
-  font-family: var(--font-manrope), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
+/* The 3D story */
+.story-bg { background: linear-gradient(#aebfcf, #d3e0e2 70%, #c9d5d5); }
+.story-fade { transition: opacity .45s ease, transform .6s cubic-bezier(.2, .7, .2, 1), visibility .45s; }
+.story-fade[data-on='false'] { opacity: 0; visibility: hidden; transform: translateY(14px); }
 
 /* A visible focus ring for keyboard users */
 :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid #722F37;
+  outline: 2px solid #A81C24;
   outline-offset: 2px;
 }
 
@@ -74,3 +75,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The header floating on the story takes its colour from the scene behind it */
+.header-over { color: #121214; }
+[data-story='dark'] .header-over { color: #fff; }
+
+.field { @apply w-full h-12 px-3.5 bg-white border border-obsidian-400 text-base text-obsidian-950 placeholder:text-obsidian-400 rounded-none; }
+.field[aria-invalid='true'] { @apply border-2 border-burgundy-700; }

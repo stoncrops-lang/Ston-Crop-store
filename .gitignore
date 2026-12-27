@@ -33,3 +33,9 @@ Thumbs.db
 *.swp
 *.swo
 *.tsbuildinfo
+
+# 3D working files, rebuilt by the scripts in 3d/src
+3d/build/
+__pycache__/
+3d/assets/
+3d/reference/

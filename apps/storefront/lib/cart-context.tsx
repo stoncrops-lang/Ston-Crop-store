@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { CartItem, GarmentColor, GarmentSize } from '@stoncrops/types';
 import { colorEnumSchema, sizeEnumSchema } from '@stoncrops/shared';
 
@@ -9,8 +10,9 @@ const MAX_QUANTITY = 5;
 
 interface CartContextType {
   cart: CartItem | null;
+  /** False until the saved bag has been read, so pages do not flash "empty". */
+  ready: boolean;
   isCartOpen: boolean;
-  isCheckoutOpen: boolean;
   isSizeGuideOpen: boolean;
   selectedSize: GarmentSize;
   selectedColor: GarmentColor;
@@ -19,12 +21,12 @@ interface CartContextType {
   openCart: () => void;
   closeCart: () => void;
   openCheckout: () => void;
-  closeCheckout: () => void;
   openSizeGuide: () => void;
   closeSizeGuide: () => void;
   addToCart: () => void;
   buyNow: () => void;
   updateQuantity: (quantity: number) => void;
+  updateCart: (change: Partial<CartItem>) => void;
   clearCart: () => void;
 }
 
@@ -47,13 +49,15 @@ function readSavedCart(): CartItem | null {
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const router = useRouter();
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState<GarmentSize>('M');
   const [selectedColor, setSelectedColor] = useState<GarmentColor>('white');
 
   useEffect(() => {
     setCart(readSavedCart());
+    setReady(true);
     try {
       // Older versions stored the customer's name, phone and address here.
       localStorage.removeItem('stoncrops_checkout_pref');
@@ -75,7 +79,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       value={{
         cart,
         isCartOpen,
-        isCheckoutOpen,
+        ready,
         isSizeGuideOpen,
         selectedSize,
         selectedColor,
@@ -83,8 +87,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setSelectedColor,
         openCart: () => setIsCartOpen(true),
         closeCart: () => setIsCartOpen(false),
-        openCheckout: () => setIsCheckoutOpen(true),
-        closeCheckout: () => setIsCheckoutOpen(false),
+        openCheckout: () => {
+          setIsCartOpen(false);
+          router.push('/checkout');
+        },
         openSizeGuide: () => setIsSizeGuideOpen(true),
         closeSizeGuide: () => setIsSizeGuideOpen(false),
         addToCart: () => {
@@ -94,10 +100,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         buyNow: () => {
           saveCart(selection());
           setIsCartOpen(false);
-          setIsCheckoutOpen(true);
+          router.push('/checkout');
         },
         updateQuantity: (quantity) => {
           if (cart) saveCart(quantity <= 0 ? null : { ...cart, quantity: Math.min(MAX_QUANTITY, quantity) });
+        },
+        updateCart: (change) => {
+          if (cart) saveCart({ ...cart, ...change });
         },
         clearCart: () => saveCart(null),
       }}

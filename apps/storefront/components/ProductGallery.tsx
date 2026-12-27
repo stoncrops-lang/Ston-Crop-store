@@ -50,12 +50,12 @@ export function ProductGallery() {
   };
 
   const arrow =
-    'absolute top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center bg-white/90 hover:bg-white rounded-full text-obsidian-950 shadow-md active:scale-95 transition-all';
+    'absolute top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center bg-white/90 hover:bg-white rounded-full text-obsidian-950  active:scale-95 transition-all';
 
   return (
     <div className="space-y-3 sm:space-y-4">
       <div
-        className="relative w-full aspect-[4/5] max-h-[65vh] sm:max-h-none bg-white border border-cream-300 overflow-hidden select-none group touch-pan-y"
+        className="relative w-full aspect-[4/5] bg-white overflow-hidden select-none group touch-pan-y"
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setZoom(null)}
         onTouchStart={(e) => (touchStart.current = e.touches[0].clientX)}
@@ -72,11 +72,11 @@ export function ProductGallery() {
           style={zoom ? { transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
         />
 
-        <span className="hidden sm:flex absolute top-4 right-4 bg-obsidian-950/80 px-2.5 py-1 text-[11px] font-semibold text-white items-center gap-1.5 pointer-events-none">
+        <span className="hidden sm:flex absolute top-4 right-4 bg-obsidian-950/80 px-2.5 py-1 text-sm font-semibold text-white items-center gap-1.5 pointer-events-none">
           <ZoomIn className="w-3 h-3" aria-hidden />
           Hover to zoom
         </span>
-        <span className="sm:hidden absolute top-3 right-3 bg-obsidian-950/80 px-2.5 py-1 rounded text-[11px] font-semibold text-white pointer-events-none">
+        <span className="sm:hidden absolute top-3 right-3 bg-obsidian-950/80 px-2.5 py-1 rounded text-sm font-semibold text-white pointer-events-none">
           {activeIndex + 1} / {images.length}
         </span>
 
@@ -97,11 +97,11 @@ export function ProductGallery() {
             aria-label={`Show ${PRODUCT_COLORS[selectedColor].label} ${img.label.toLowerCase()} photo`}
             aria-current={index === activeIndex}
             className={`relative aspect-[4/5] bg-white border overflow-hidden transition-all ${
-              index === activeIndex ? 'border-obsidian-950 ring-1 ring-obsidian-950' : 'border-cream-300 opacity-70 hover:opacity-100'
+              index === activeIndex ? 'border-obsidian-950 ring-1 ring-obsidian-950' : 'border-cream-300 hover:border-obsidian-500'
             }`}
           >
             <Image src={img.url} alt="" fill sizes="(min-width: 1024px) 230px, 33vw" className="object-cover" />
-            <span className="absolute bottom-0 inset-x-0 bg-obsidian-950/80 text-[10px] sm:text-[11px] font-semibold text-white text-center py-1">
+            <span className="absolute bottom-0 inset-x-0 bg-white/90 text-sm font-semibold text-obsidian-950 text-center py-1.5">
               {img.label}
             </span>
           </button>

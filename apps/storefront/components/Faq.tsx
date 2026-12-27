@@ -1,21 +1,19 @@
-import { ChevronDown } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { FAQS } from '../lib/faqs';
 
 export function Faq() {
   return (
-    <section id="faq" className="py-16 md:py-24 bg-cream-50">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6">
-        <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-obsidian-950 mb-8">
-          Questions & Answers
-        </h2>
-        <div className="border-t border-cream-300">
+    <section id="faq" className="bg-cream-200">
+      <div className="px-5 sm:px-10 lg:px-14 py-16 lg:py-24 grid lg:grid-cols-[1fr_1.6fr] gap-8 lg:gap-16">
+        <h2 className="display text-[clamp(2rem,4.4vw,4rem)]">Before you order</h2>
+        <div className="border-t-2 border-obsidian-950">
           {FAQS.map((faq) => (
-            <details key={faq.question} className="group border-b border-cream-300">
-              <summary className="flex items-center justify-between gap-4 py-4 cursor-pointer list-none text-sm sm:text-base font-semibold text-obsidian-950 hover:text-burgundy-700 [&::-webkit-details-marker]:hidden">
+            <details key={faq.question} className="group border-b border-cream-400">
+              <summary className="flex items-center justify-between gap-6 py-5 cursor-pointer list-none text-lg font-semibold [&::-webkit-details-marker]:hidden">
                 {faq.question}
-                <ChevronDown className="w-4 h-4 shrink-0 text-obsidian-500 transition-transform group-open:rotate-180" aria-hidden />
+                <Plus className="w-5 h-5 shrink-0 transition-transform group-open:rotate-45" aria-hidden />
               </summary>
-              <p className="pb-5 text-sm text-obsidian-600 leading-relaxed">{faq.answer}</p>
+              <p className="pb-6 text-base text-obsidian-700 leading-relaxed max-w-[62ch]">{faq.answer}</p>
             </details>
           ))}
         </div>

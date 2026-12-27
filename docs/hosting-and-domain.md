@@ -1,5 +1,8 @@
 # Going live: hosting and your Spaceship domain
 
+> **Using Railway instead of Vercel?** Follow [railway-setup.md](railway-setup.md) for hosting and DNS.
+> The database, Razorpay, Google and email steps below stay the same.
+
 | Part | Where | Address |
 |---|---|---|
 | Store | Vercel (project 1, folder `apps/storefront`) | `https://stoncrops.com` |

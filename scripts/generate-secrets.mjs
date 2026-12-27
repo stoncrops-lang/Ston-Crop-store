@@ -1,6 +1,6 @@
 // Prints fresh admin login secrets. Run it yourself and paste the values into
-// Vercel (admin project -> Settings -> Environment Variables) and your password
-// manager. Never commit them or send them in a chat.
+// your host (the admin project's environment variables) and your password manager.
+// Never commit them or send them in a chat.
 import crypto from 'node:crypto';
 
 const base32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
